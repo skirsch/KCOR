@@ -9,6 +9,8 @@ Two fundamental causes emerged: insufficient statistical information about frail
 
 **Review status:** [m200](CURRENT-STATE.md) is the candidate for lead-author review. The categories below run from fundamental method proposals to reporting and labeling.
 
+**Priority for lead-author review. The KCOR reference changes the Czech result.** With the same adjusted endpoint on January 1, 2023, the W24 dose-2 versus dose-0 comparison for births in 1950–1959 is **1.397 [1.216, 1.601]** with the four-week reference and **0.965 [0.924, 1.009]** with the fitted baseline ratio (95% person-bootstrap intervals). The four-week reference measures early observed mortality, while the fitted reference estimates the starting baseline using all quiet windows. The comparison shows how much the result depends on the reference and warrants a separate decision on which comparison KCOR should report. [Enrollment sweep, diagnostics and source code](analysis/czech-fitted-reference/README.md)
+
 ## A. Fundamental algorithm and scientific propositions
 
 | Category | Before | Proposed change and what it addresses |
