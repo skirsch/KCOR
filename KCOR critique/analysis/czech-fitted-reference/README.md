@@ -29,3 +29,10 @@ python bootstrap_january_enrollment_extension_1950.py
 ```
 
 To regenerate the archived point table before bootstrapping, run `python check_january_endpoint.py` followed by `python check_fitted_reference.py`. The generation scripts save their draws and settings in `january_reference_draws*` directories.
+
+The extension manifest preserves the hashes from the first W29–W35 run. The archived by-age helper and its 1950–1959 summary were updated afterward. All nine W20–W28 rows in the current summary match the combined table’s point estimates, anchors, fitted rates and interval limits to numerical precision. Start the extension in a scratch directory without the old checkpoint manifest so it records the files used for the new run.
+
+| Packaged file | SHA-256 |
+|---|---|
+| `bootstrap_january_references_by_age.py` | `853ce7bb75a90fb5a82e9456fb2e746cc64b197cb20ccf5fd9d1c8a3b9e6c068` |
+| `january_2023_reference_intervals_by_age_1950.csv` | `0c454a3f9d36d69795a70f12fed878328749083a8cacdee94a43958269a3192d` |
