@@ -1,0 +1,43 @@
+{
+  "cohort_counts": {
+    "opening_risk": 1587166,
+    "birth_field_blank": 0,
+    "sex_field_blank": 1576017,
+    "dcci_field_blank": 0,
+    "positive_test_date_recorded": 11149,
+    "any_recorded_dose_date": 0
+  },
+  "periods": [
+    {
+      "start": "2021-26",
+      "end": "2021-36",
+      "deaths": 1197,
+      "weekly_rate_per_100000": 6.859653495234145
+    },
+    {
+      "start": "2022-22",
+      "end": "2022-25",
+      "deaths": 365,
+      "weekly_rate_per_100000": 5.768950528325231
+    },
+    {
+      "start": "2022-19",
+      "end": "2022-40",
+      "deaths": 2228,
+      "weekly_rate_per_100000": 6.4050793544197475
+    },
+    {
+      "start": "2023-19",
+      "end": "2023-40",
+      "deaths": 2831,
+      "weekly_rate_per_100000": 8.17271301161732
+    },
+    {
+      "start": "2024-11",
+      "end": "2024-14",
+      "deaths": 466,
+      "weekly_rate_per_100000": 7.4206563045004215
+    }
+  ],
+  "verified_holdout_weeks": 26
+}

@@ -1,0 +1,28 @@
+{
+  "quiet_weeks": 41,
+  "delta_alpha": 0.18,
+  "mean_w": 0.0044480323393961,
+  "mean_c": 0.046154155259066236,
+  "sd_w": 0.003512100472571963,
+  "sd_c": 0.03703264796424519,
+  "sd_ratio": 0.09483795152760548,
+  "max_theta_c": 0.8113878279666106,
+  "theta": {
+    "first_order_screen_percent": 1.7070831274968985,
+    "full_refit_change_percent": -1.132592174082292,
+    "paired_95_percent_interval": [
+      -1.2841174666795885,
+      -0.9930741729297732
+    ],
+    "local_log_slope": -0.06764396125946703
+  },
+  "k": {
+    "first_order_screen_percent": 1.2330094879893558,
+    "full_refit_change_percent": 0.0539192829757118,
+    "paired_95_percent_interval": [
+      0.03912546212666013,
+      0.07208247342727958
+    ],
+    "local_log_slope": 0.002963417335077878
+  }
+}

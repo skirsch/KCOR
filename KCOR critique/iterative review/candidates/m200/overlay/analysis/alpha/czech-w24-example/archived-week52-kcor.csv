@@ -1,0 +1,10 @@
+alpha,EnrollmentDate,Date,Dose_num,Dose_den,YearOfBirth,KCOR,status,anchor_status,normalization_status,theta0_status_num,theta0_status_den,residual_screen_flag,residual_screen_unavailable,pool_composition_status,population_coverage_status
+1.0,2021-24,2022-06-13,2,0,1950,1.306173495543248,available,ok,ok,OK,OK,True,False,,
+1.05,2021-24,2022-06-13,2,0,1950,1.324438466929186,available,ok,ok,OK,OK,True,False,,
+1.1,2021-24,2022-06-13,2,0,1950,1.342437813350593,available,ok,ok,OK,OK,True,False,,
+1.15,2021-24,2022-06-13,2,0,1950,1.360046212598845,available,ok,ok,OK,OK,True,False,,
+1.2,2021-24,2022-06-13,2,0,1950,1.377155968218718,available,ok,ok,OK,OK,True,False,,
+1.25,2021-24,2022-06-13,2,0,1950,1.39367687163804,available,ok,ok,OK,OK,True,False,,
+1.3,2021-24,2022-06-13,2,0,1950,1.40953524276535,available,ok,ok,OK,OK,True,False,,
+1.35,2021-24,2022-06-13,2,0,1950,1.424673272905888,available,ok,ok,OK,OK,True,False,,
+1.4,2021-24,2022-06-13,2,0,1950,1.439048175825457,available,ok,ok,OK,OK,True,False,,

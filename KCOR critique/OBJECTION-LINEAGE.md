@@ -413,6 +413,20 @@ This is the cross-round scientific work index, not the lead-author briefing. Eac
 | [21.3](objections/21.3/README.md) | 21.3 - Ordinary output can retain a contradictory ISO week label | - | [14.5](objections/14.5/README.md), [20.2](objections/20.2/README.md) | Status: Open; correction not adopted. |
 | [21.4](objections/21.4/README.md) | 21.4 - Legacy method description and missing interval method fallback | - | [1.3](objections/1.3/README.md), [18.5](objections/18.5/README.md), [20.3](objections/20.3/README.md) | Status: Open; correction not adopted. |
 
+## Later evaluations
+
+The original numbering continues through [round 22](iterative%20review/evaluations/22/README.md), [round 23](iterative%20review/evaluations/23/README.md) and [round 24](iterative%20review/evaluations/24/README.md). The [analyst-supplied wave-exponent edition](iterative%20review/evaluations/analyst-supplied-alpha/README.md) has its own x.y numbering and records which findings were reproduced, fixed or left open.
+
+## Round 23 follow-up
+
+| Objection | Earlier work | Status |
+|---|---|---|
+| [23.1 · Table 8 calibration dates](objections/23.1/README.md) | [2.5 · Quiet-window sensitivity](objections/2.5/README.md) | Caption disclosure added in m188. |
+| [23.2 · Heatmap residual warnings and archived grid](objections/23.2/README.md) | [22.4 · Numerical fit warnings](objections/22.4/README.md), [8.8 · Grid provenance](objections/8.8/README.md) | Implemented in m187 after the [round 23 evaluation](iterative%20review/evaluations/23/round23-convergence.md). |
+| [23.3 · Gamma misspecification at high cumulative mortality](objections/23.3/README.md) | [8.7 · Frailty-distribution stress tests](objections/8.7/README.md) | Counterexample added to Supplement S9 in m188. |
+| [23.4 · Czech S6 quiet-window prediction and endpoint sensitivity](objections/23.4/README.md) | [2.5 · Quiet-window sensitivity](objections/2.5/README.md) | Paired quiet-window omission sensitivity. |
+| [23.5 · Recorded birth years in pooled Czech S6](objections/23.5/README.md) | [6.1 · Consistent fit and accumulation populations](objections/6.1/README.md), [23.4 · Forecast diagnosis](objections/23.4/README.md) | Restored recorded-birth-year eligibility in Czech S6, with matched bootstrap and held-out forecast. |
+
 ## Maintenance rule
 
 After each evaluation, add the new x.y entries, record each direct predecessor where established, cross-link shared root causes without declaring recurrence, and record independent resolution separately from implementation. Update this register when a correction is applied; preserve all prior checkpoints and review artifacts.

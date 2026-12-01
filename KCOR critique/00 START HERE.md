@@ -1,6 +1,6 @@
 # Start here
 
-**Current package: [m185, round 21 status](CURRENT-STATE.md).** The earlier briefing below is retained for review; its format will be revised separately.
+**Current package: [m200 review status](CURRENT-STATE.md).** The [lead-author briefing](PR-BRIEFING.md) orders the proposals by scientific importance.
 
 **[Lead-author presentation — problems, shared root causes, proposed solutions and demonstrated results](PR-PRESENTATION.md)**
 
@@ -8,4 +8,4 @@ For a three-minute plain-language overview, read the [simplified briefing](PR-BR
 
 The [objection lineage and hierarchy](OBJECTION-LINEAGE.md) tracks every numbered objection, returns, linked root causes and implementation/review status across rounds. The [numbered objection index](README.md) leads to the historical objection folders. The [PR structure and draft](PR-STRUCTURE.md) and [internal working notes](WORKING-NOTES.md) describe packaging and pending decisions separately.
 
-This review PR is for lead-author consideration. No further LLM evaluation or adoption of experimental changes before that review.
+This draft is for lead-author consideration. The candidate can be selected using the materialization instructions.

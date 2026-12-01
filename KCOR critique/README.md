@@ -1,6 +1,6 @@
 # KCOR critique
 
-**Current package: [m185, round 21 status](CURRENT-STATE.md).** Use the [full objection lineage](OBJECTION-LINEAGE.md) for rounds through 21.
+**Current package: [m200 review status](CURRENT-STATE.md).** The [objection lineage](OBJECTION-LINEAGE.md) links to the original and analyst-supplied wave-exponent evaluation series.
 
 **Start with the [lead-author presentation](PR-PRESENTATION.md) or the [three-minute simplified briefing](PR-BRIEFING.md).** The [detailed scientific evidence](PR-SCIENTIFIC-EVIDENCE.md) supports its conclusions. The numbered investigations are now all under [objections/](objections/).
 

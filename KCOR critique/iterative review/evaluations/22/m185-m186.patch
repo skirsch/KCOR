@@ -1,0 +1,217 @@
+diff --git a/code/KCOR.py b/code/KCOR.py
+--- a/code/KCOR.py
++++ b/code/KCOR.py
+@@ -5986,7 +5986,7 @@ def build_kcor_o_deaths_details(df, sheet_name):
+         "K_raw_o","KCOR_o","CMRR"
+     ])
+ 
+-def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_values, quiet_start_offsets):
++def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_values, quiet_start_offsets, fit_warnings=None):
+     """
+     Create Excel workbook with grid tables for sensitivity analysis.
+     Each sheet represents one cohort+dose-pair, with baseline weeks as rows and quiet-start offsets as columns.
+@@ -6038,6 +6038,17 @@ def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_value
+                         sheet_name = sheet_name[:31]
+ 
+                     grid_df.to_excel(writer, index=False, sheet_name=sheet_name)
++                    # Keep the underlying Excel value numeric for sensitivity plots.
++                    if fit_warnings:
++                        from openpyxl.utils import get_column_letter
++                        ws = writer.sheets[sheet_name]
++                        for r, bw in enumerate(baseline_weeks_values, start=2):
++                            for c, off in enumerate(quiet_start_offsets, start=2):
++                                warning = fit_warnings.get((cohort, dose_num, dose_den, bw, off))
++                                if warning:
++                                    ws.cell(r, c).number_format = f'0.000000" [{warning}, audit-only]"'
++                                    column = ws.column_dimensions[get_column_letter(c)]
++                                    column.width = max(column.width, len(warning) + 28)
+                     dual_print(f"[SA] Wrote grid for {cohort}, dose {dose_num} vs {dose_den} to sheet '{sheet_name}'")
+ 
+         dual_print(f"[SA] Wrote sensitivity analysis grids to {sa_path}")
+@@ -6331,6 +6342,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
+     
+     # Sensitivity sweeps reuse the actual ordinary workbook calculation.
+     if _is_sa_mode():
++        from bootstrap_reporting import flagged
+         from contextlib import redirect_stdout, redirect_stderr
+         from tempfile import TemporaryDirectory
+         import io
+@@ -6345,7 +6357,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
+         quiet_start_offsets = _parse_int_values_or_range(os.environ.get("SA_QUIET_START_OFFSETS", "")) or [-12,-8,-4,0,4,8,12]
+         start = datetime.fromisocalendar(*map(int,KCOR6_QUIET_START_ISO.split("-")),1)
+         end_iso = KCOR6_QUIET_END_ISO
+-        results, details = {}, []
++        results, details, fit_warnings = {}, [], {}
+         try:
+             os.environ["SENSITIVITY_ANALYSIS"]="0"
+             OVERRIDE_YOBS=[-2]
+@@ -6376,20 +6388,31 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
+                             # Re-anchor the same ordinary unanchored trajectory.
+                             date=_parse_enrollment_date(sh)+timedelta(weeks=int(bw)+DYNAMIC_HVE_SKIP_WEEKS-1)
+                             ref=pair[pd.to_datetime(pair.Date).eq(date)]
++                            key = (sh, num, den, int(bw), int(off))
+                             value=np.nan;status="unavailable"
+                             if len(endpoint)==len(ref)==1:
+                                 a=float(endpoint.KCOR_unanchored.iloc[0]);b=float(ref.KCOR_unanchored.iloc[0])
+                                 if np.isfinite(_finite_hazard_ratio(a,b)) and endpoint.unanchored_normalization_status.eq("ok").all() and ref.unanchored_normalization_status.eq("ok").all():
+                                     value=_finite_hazard_ratio(a,b);status="ok"
+-                            results[(sh,num,den,int(bw),int(off))]=value
++                                    compared = pd.concat([endpoint, ref], ignore_index=True)
++                                    arm_status = compared[["theta0_status_num", "theta0_status_den"]].fillna("").astype(str)
++                                    labels = sorted({s.strip() for s in arm_status.to_numpy().flat
++                                                     if s.strip() and s.strip().lower() != "ok"})
++                                    if arm_status.apply(lambda col: col.str.strip().eq("")).any().any():
++                                        labels.append("fit status unavailable")
++                                    if labels or flagged(compared, unanchored=True).any():
++                                        status = "fit_flagged (audit-only)"
++                                        fit_warnings[key] = ", ".join(labels) or "fit flagged"
++                            results[key]=value
+                             details.append(dict(enrollment=sh,dose_num=num,dose_den=den,reference_weeks=int(bw),
+                                 quiet_start_offset=int(off),quiet_start=start_iso,quiet_end=end_iso,
+                                 report_date=str(report_date.date()),reference_date=str(pd.Timestamp(date).date()),
+                                 kcor=value,status=status,
++                                fit_warning=fit_warnings.get(key, ""),
+                                 fit_num=endpoint.theta0_status_num.iloc[0] if len(endpoint)==1 else "",
+                                 fit_den=endpoint.theta0_status_den.iloc[0] if len(endpoint)==1 else ""))
+                     dual_print(f"[SA] {sh} offset {off}: ordinary fit complete")
+-            create_sa_grid_output(results,out_path,dual_print,baseline_weeks_values,quiet_start_offsets)
++            create_sa_grid_output(results,out_path,dual_print,baseline_weeks_values,quiet_start_offsets,fit_warnings)
+             pd.DataFrame(details).to_csv(os.path.join(output_dir,"KCOR_SA_cells.csv"),index=False)
+         finally:
+             ENROLLMENT_DATES=original_dates
+@@ -6418,6 +6441,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
+         # metadata use their explicitly supplied iteration IDs.
+         mc_source_metadata = {}
+         if MONTE_CARLO_MODE:
++            # Legacy workbooks encode the draw in the numeric sheet name.
++            # Normalize it before fitting so estimates and diagnostics use the same key.
++            if "mc_id" not in df.columns and sh.isdigit():
++                df["mc_id"] = int(sh)
+             mc_source_metadata = _mc_metadata_by_draw(df, sh)
+             if "mc_id" in df:
+                 mc_unidentified_rows += int(df.mc_id.isna().sum())
+diff --git a/documentation/preprint/supplement.md b/documentation/preprint/supplement.md
+--- a/documentation/preprint/supplement.md
++++ b/documentation/preprint/supplement.md
+@@ -414,6 +414,8 @@ Table: Fitted enrollment-time frailty by age in calendar year 2024 and anchored
+ - The fitted frailty variance quantifies unobserved frailty heterogeneity and selection-induced depletion within cohorts at rebased enrollment time. Near-zero values indicate little fitted frailty-induced depletion; precision and identification must be assessed separately. At zero variance, the working-model cumulative hazard follows the Gompertz baseline.
+ - Frailty intervals use the raw constrained optimizer estimates; zeros denote values rounded to two decimals or the lower boundary. \* The dose-2 estimates at ages 50–59 and 60–69 concentrate at zero despite limited local information for small positive variances. A boundary-piled bootstrap is not a calibrated interval for the underlying variance. The 40–49 dose-2 frailty remains poorly resolved. With the numerical ceiling increased to 500, none of the 999 draws reaches the upper-bound flag threshold in either dose group. The upper tail is no longer truncated at 100; the broad raw variance range is a statistical limitation, not evidence that variance is zero. Source: `analysis/gap_assessment/s6/s6-all-window.json` and its matched draws; the previous ceiling and first-window studies are archived separately.
+ - The "All ages" row fits the supplied eligible-population aggregate counts, including unknown birth years.
++- At ages 60–69, the normalized dose-2/dose-0 ratio rose from 0.299 at reference to 0.388 at the endpoint, giving an anchored KCOR of 1.295 [95% CI 1.086–1.577].
++- For all ages, changing the assumed annual Gompertz slope from 0.085 to 0.065 or 0.105 changed anchored KCOR from 1.136 to 1.169 or 1.127, respectively.
+ - Table @tbl:si_raw_hazards reports raw outcome contrasts for ages 40–99 and the supplied eligible-population total.
+ 
+ **Diagnostic checks:**
+diff --git a/documentation/preprint/paper.tex b/documentation/preprint/paper.tex
+--- a/documentation/preprint/paper.tex
++++ b/documentation/preprint/paper.tex
+@@ -2551,7 +2551,7 @@ Anchored KCOR {[}95\%{]}
+ All ages & 31.06 {[}29.38, 32.65{]} & 0.00 {[}0.00, 0.28{]} & 1.136 {[}1.086, 1.189{]} \\
+ \end{longtable}
+ 
+-\textbf{Notes:} - The fitted frailty variance quantifies unobserved frailty heterogeneity and selection-induced depletion within cohorts at rebased enrollment time. Near-zero values indicate little fitted frailty-induced depletion; precision and identification must be assessed separately. At zero variance, the working-model cumulative hazard follows the Gompertz baseline. - Frailty intervals use the raw constrained optimizer estimates; zeros denote values rounded to two decimals or the lower boundary. * The dose-2 estimates at ages 50--59 and 60--69 concentrate at zero despite limited local information for small positive variances. A boundary-piled bootstrap is not a calibrated interval for the underlying variance. The 40--49 dose-2 frailty remains poorly resolved. With the numerical ceiling increased to 500, none of the 999 draws reaches the upper-bound flag threshold in either dose group. The upper tail is no longer truncated at 100; the broad raw variance range is a statistical limitation, not evidence that variance is zero. Source: \texttt{analysis/gap\_assessment/s6/s6-all-window.json} and its matched draws; the previous ceiling and first-window studies are archived separately. - The ``All ages'' row fits the supplied eligible-population aggregate counts, including unknown birth years. - Table \ref{tbl:si_raw_hazards} reports raw outcome contrasts for ages 40--99 and the supplied eligible-population total.
++\textbf{Notes:} - The fitted frailty variance quantifies unobserved frailty heterogeneity and selection-induced depletion within cohorts at rebased enrollment time. Near-zero values indicate little fitted frailty-induced depletion; precision and identification must be assessed separately. At zero variance, the working-model cumulative hazard follows the Gompertz baseline. - Frailty intervals use the raw constrained optimizer estimates; zeros denote values rounded to two decimals or the lower boundary. * The dose-2 estimates at ages 50--59 and 60--69 concentrate at zero despite limited local information for small positive variances. A boundary-piled bootstrap is not a calibrated interval for the underlying variance. The 40--49 dose-2 frailty remains poorly resolved. With the numerical ceiling increased to 500, none of the 999 draws reaches the upper-bound flag threshold in either dose group. The upper tail is no longer truncated at 100; the broad raw variance range is a statistical limitation, not evidence that variance is zero. Source: \texttt{analysis/gap\_assessment/s6/s6-all-window.json} and its matched draws; the previous ceiling and first-window studies are archived separately. - The ``All ages'' row fits the supplied eligible-population aggregate counts, including unknown birth years. - At ages 60--69, the normalized dose-2/dose-0 ratio rose from 0.299 at reference to 0.388 at the endpoint, giving an anchored KCOR of 1.295 [95\% CI 1.086--1.577]. - For all ages, changing the assumed annual Gompertz slope from 0.085 to 0.065 or 0.105 changed anchored KCOR from 1.136 to 1.169 or 1.127, respectively. - Table \ref{tbl:si_raw_hazards} reports raw outcome contrasts for ages 40--99 and the supplied eligible-population total.
+ 
+ \textbf{Diagnostic checks:} - \textbf{Interpretation is conditional on diagnostics:} the numerical status and descriptive residual flags are listed above. - \textbf{Near-zero estimates:} these indicate little fitted frailty-induced depletion; their precision and identification must be assessed separately, not inferred from the point estimate alone. - \textbf{Age coherence remains descriptive:} variation across age bands is reported descriptively and may reflect the interaction of baseline hazard, follow-up length, and depletion geometry. - \textbf{Stability:} sign reversals, boundary pathologies, or major sensitivity to window perturbation would count against interpretability. - \textbf{Falsifiability:} failure of any one of these checks would constitute evidence against model adequacy for that application.
+ 
+diff --git a/test/test_round22_fit_reporting.py b/test/test_round22_fit_reporting.py
+new file mode 100644
+--- /dev/null
++++ b/test/test_round22_fit_reporting.py
+@@ -0,0 +1,82 @@
++"""Round 22.4. Compare fit qualifications through both workbook entry points."""
++from contextlib import redirect_stderr, redirect_stdout
++import io
++import os
++from pathlib import Path
++import tempfile
++
++import numpy as np
++import pandas as pd
++from openpyxl import load_workbook
++
++from test_round19_mc_reader import K, case, run, section
++
++
++def legacy_draw_sheets(directory):
++    histories = pd.concat([case(draw, 20) for draw in range(5)]).assign(MCPlannedDraws=4)
++    batch, _, batch_log = run(histories, write=True, high=1960)
++    source = directory / "legacy.xlsx"
++    output = directory / "result.xlsx"
++    with pd.ExcelWriter(source) as writer:
++        for draw, rows in histories.groupby("mc_id"):
++            rows.drop(columns="mc_id").to_excel(writer, sheet_name=str(draw), index=False)
++    with redirect_stdout(io.StringIO()) as log, redirect_stderr(io.StringIO()):
++        K.process_workbook(str(source), str(output))
++    sheets = pd.read_excel(output, sheet_name=None)
++    assert set(sheets) == {str(i) for i in range(5)}
++    legacy = pd.concat(sheets.values(), ignore_index=True)
++    order = ["mc_id", "YearOfBirth", "Dose_num", "Dose_den", "Date"]
++    columns = order + ["KCOR", "theta0_status_num", "theta0_status_den", "residual_screen_flag"]
++    for table in (legacy, batch):
++        table["KCOR"] = pd.to_numeric(table.KCOR, errors="coerce")
++    pd.testing.assert_frame_equal(legacy[columns].sort_values(order).reset_index(drop=True),
++                                  batch[columns].sort_values(order).reset_index(drop=True))
++    interval_reports = []
++    for report in (log.getvalue(), batch_log):
++        total = section(report, "1 vs 0 - All Ages")
++        assert total.count("fit_flagged (audit-only)") == 5
++        assert "Numerically complete draws with fit flags: 4" in total
++        intervals = [line for line in total.splitlines() if "95% CI:" in line]
++        assert len(intervals) == 2 and all("audit-only" in line for line in intervals)
++        interval_reports.append(intervals)
++    assert interval_reports[0] == interval_reports[1]
++    print("Legacy sheets and batched draws match for estimates, arm statuses, residual flags and both interval reports.")
++
++
++def sensitivity_cell(directory):
++    sheet = "2025_24"
++    os.environ.update(SENSITIVITY_ANALYSIS="1", MONTE_CARLO="0", KCOR_NPH_MODE="off",
++                      SA_BASELINE_WEEKS="4", SA_QUIET_START_OFFSETS="0")
++    K.MONTE_CARLO_MODE = False
++    K.ENROLLMENT_DATES = [sheet]
++    K.OVERRIDE_DOSE_PAIRS = [(1, 0)]
++    dates = pd.date_range("2025-06-09", periods=56, freq="7D")
++    frames = []
++    for dose in (0, 1):
++        dead = 20 + np.arange(len(dates)) % 3 + 4 * dose
++        alive = 20_000 - np.r_[0, dead.cumsum()[:-1]]
++        frames.append(pd.DataFrame(dict(YearOfBirth=1950, Dose=dose, Sex="F", DateDied=dates,
++                      ISOweekDied=dates.strftime("%G-%V"), Alive=alive, Dead=dead)))
++    source = directory / "sensitivity-input.xlsx"
++    output = directory / "KCOR_SA.xlsx"
++    pd.concat(frames).to_excel(source, sheet_name=sheet, index=False)
++    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
++        K.process_workbook(str(source), str(output))
++    cells = pd.read_csv(directory / "KCOR_SA_cells.csv")
++    assert len(cells) == 1
++    row = cells.iloc[0]
++    assert row.status == "fit_flagged (audit-only)" and row.fit_warning == "NOT_IDENTIFIED", row
++    assert row.fit_num == row.fit_den == "NOT_IDENTIFIED", row
++    assert abs(row.kcor - 1.00689271) < 1e-7, row
++    book = load_workbook(output)
++    cell = book.active["B2"]
++    assert cell.data_type == "n" and np.isclose(cell.value, row.kcor)
++    assert "NOT_IDENTIFIED" in cell.number_format and "audit-only" in cell.number_format
++    book.close()
++    print(f"Sensitivity cell {row.kcor:.8f} retains both arm warnings in CSV and a numeric warning-labelled Excel cell.")
++
++
++if __name__ == "__main__":
++    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
++        legacy_draw_sheets(Path(name))
++        sensitivity_cell(Path(name))
+diff --git a/test/test_sensitivity_ordinary.py b/test/test_sensitivity_ordinary.py
+--- a/test/test_sensitivity_ordinary.py
++++ b/test/test_sensitivity_ordinary.py
+@@ -63,7 +63,9 @@ def main():
+             cells=pd.read_csv(dest/'KCOR_SA_cells.csv');assert len(cells)==3 and cells.status.eq('unavailable').all() and cells.kcor.isna().all(),cells
+             K._DATASET_THETA_ESTIMATION_WINDOWS_CACHE=[window]
+             rows=run(src,dest,mode,False)
+-            point=rows[rows.YearOfBirth.eq(-2)&rows.Dose_num.eq(1)&rows.Dose_den.eq(0)&pd.to_datetime(rows.Date).eq(pd.Timestamp(K.get_reporting_date(SHEET)))];assert len(point)==1 and point.KCOR.isna().all() and point.normalization_status.eq('missing_week_history').all(),point
++            point=rows[rows.YearOfBirth.eq(-2)&rows.Dose_num.eq(1)&rows.Dose_den.eq(0)&pd.to_datetime(rows.Date).eq(pd.Timestamp(K.get_reporting_date(SHEET)))]
++            # The complete component histories contradict the incomplete supplied total.
++            assert len(point)==1 and point.KCOR.isna().all() and point.normalization_status.eq('invalid_aggregate_counts').all(),point
+             print(mode,'incomplete supplied total unavailable for all reference lengths',flush=True)
+     K._DATASET_THETA_ESTIMATION_WINDOWS_CACHE=saved
+ if __name__=='__main__':main()

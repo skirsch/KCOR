@@ -1,0 +1,15 @@
+{
+  "seed": 271828,
+  "people_per_arm": 100000,
+  "weeks": 120,
+  "generating_variances": [
+    31.0,
+    0.3
+  ],
+  "true_anchored_kcor": 1.0,
+  "noiseless_kcor": 1.3233496190642702,
+  "datasets": 200,
+  "mean_kcor": 1.320173941670638,
+  "neither_arm_residual_flagged": 59,
+  "mean_kcor_neither_arm_flagged": 1.3087906965603513
+}

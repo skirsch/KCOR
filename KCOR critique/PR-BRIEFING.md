@@ -7,7 +7,7 @@
 
 Two fundamental causes emerged: insufficient statistical information about frailty and numerical instability caused by carrying a weak initial fit into the later fit. We also found specific mistakes in wave equations, uncertainty calculations, validation experiments and software. The objective of KCOR is unchanged.
 
-**Review status:** m185 is the hypothetical integrated candidate for lead-author approval, not an approved replacement for production. Round 21 independently closed the previous three findings; four output/reporting issues remain open. The changes below are ordered from scientific importance to minor wording and labeling. IDs link to representative evidence, not a one-to-one count of all 190 historical objections.
+**Review status:** [m200](CURRENT-STATE.md) is the candidate for lead-author review. The categories below run from fundamental method proposals to reporting and labeling.
 
 ## A. Fundamental algorithm and scientific propositions
 

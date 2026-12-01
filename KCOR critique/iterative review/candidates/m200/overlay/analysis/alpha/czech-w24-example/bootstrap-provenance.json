@@ -1,0 +1,14 @@
+{
+  "draws": 999,
+  "seed": 20261130,
+  "candidate": "m189",
+  "workbook_sha256": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+  "status_counts": {
+    "1.0": {
+      "ok": 999
+    },
+    "1.18": {
+      "ok": 999
+    }
+  }
+}

@@ -106,3 +106,10 @@ Round-19 corrections 19.1-19.7 complete in persistent m184. [Verification](19/co
 Round-20 corrections completed in m185, with exact ordinary and valid MC point parity, new flag/calendar regressions and linked manuscript correction. [Verification](20/post-review-revisions.md). Round 21 authorized.
 
 [Series 21](21/convergence.md) reviews m185 with three Sol High reviewers. All three round-20 findings independently resolved. Four specific new/related reporting issues indexed 21.1-21.4; ordinary and valid MC numerical results unchanged.
+
+## Later evaluations and new edition
+
+- [Round 22](22/README.md) reviewed m184 and m185 using fully blind, same-context and fresh-handoff paths.
+- [Round 23](23/README.md) compared m185 and m186 using the same paths.
+- [Round 24](24/README.md) is the blind m189 review.
+- [Analyst-supplied wave exponent](analyst-supplied-alpha/README.md) starts its review numbering at round 1 and runs through the m199 review. Candidate m200 applies the approved round 6 wording corrections.
