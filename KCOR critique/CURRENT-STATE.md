@@ -1,19 +1,16 @@
 # Current KCOR review state
 
-**m200 is the candidate for lead-author review.** Start with the [lead-author briefing](PR-BRIEFING.md) for the proposed changes in order of scientific importance.
+**m201 restores the early fixed-rate fitter for the candidate.** The reported baseline rate comes from the first four accumulating weeks. Later quiet weeks estimate frailty without refitting the baseline. The [m201 dependency record](<iterative review/candidates/m201/README.md>) lists the retained corrections and completed empirical replays.
 
-## What changed since m185
+- [m201 materializer](<iterative review/candidates/m201/README.md>) and [preserved m200](<iterative review/candidates/m200/README.md>).
+- [Clean manuscript](<iterative review/KCOR-clean.pdf>) and [fitter rollback redline](<iterative review/KCOR-redline.pdf>).
+- The [updated two-stage no-wave check](<iterative review/candidates/m201/README.md#updated-two-stage-no-wave-check>) covers the true KCOR of 1 in 98 of 100 datasets. The first four weeks calibrate the initial rate. The other 21 weeks of the first quiet window and all 18 weeks of the second fit frailty.
+- [Full fixed-rate Table 8 and Czech S6 replays](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>) with 999 person-bootstrap draws per comparison.
+- The historical fixed-rate check covered 1 in 78 of 100 datasets. Checking the same historical intervals against the exact-count fitted value gave 93 of 100 as a diagnostic. The operational m201 fitter still uses the early fixed-rate strategy.
 
-- The optional nonlinear-wave analysis now takes an exponent supplied by the analyst and reports sensitivity of the KCOR contrast. The Czech example uses the same full-history product eligibility rule as S6. The earlier analysis of sensitivity in the fitted parameters is available in the [project notes](<iterative review/author-proposals/alpha-parameter-sensitivity-archive.md>).
-- The Czech S6 example discloses its calendar reference, eligibility, and Gompertz slope sensitivity. It restores the known-birth-year population for the pooled illustration. The S6 and age-shift plots stop at the nominal data-coverage boundary and mark the potentially incomplete weeks.
-- Table 8 gives the quiet-period calibration dates. Table 9 identifies the synthetic histories on which the bootstrap intervals condition. The supplement describes a gamma-frailty stress test in which extrapolation error appeared at high heterogeneity and accumulated mortality.
-- Output and diagnostic changes carry fit warnings through supported readers, identify residual warnings in the sensitivity grid, and preserve the proportional gap diagnostic for eligible gaps. Tests accompany the changes.
+- [Fixed-rate Czech January endpoint study](analysis/czech-fitted-reference/january-fixed-rate/README.md) compares both anchors on matched W20–W35 draws.
+- [Czech quiet-baseline diagnostic](analysis/czech-quiet-baseline/README.md) gives the observed and corrected hazards, the residual slope by age and the W47 winter calibration.
 
-## Review and choose an edition
+The most recent blind review evaluated m199. [m200 implemented 6.2 and 6.3](<iterative review/evaluations/analyst-supplied-alpha/6/README.md>). Finding 6.1, stabilization-skip sensitivity, remains open.
 
-- [m200 sources, manifest and materializer](<iterative review/candidates/m200/README.md>) and the preserved [m185 package](<iterative review/candidates/m185/README.md>).
-- [Clean paper](<iterative review/KCOR-clean.pdf>) and [cumulative linked redline](<iterative review/KCOR-redline.pdf>).
-- Original series [rounds 22](<iterative review/evaluations/22/README.md>), [23](<iterative review/evaluations/23/README.md>) and [24](<iterative review/evaluations/24/README.md>) and the [six analyst-supplied-exponent reviews](<iterative review/evaluations/analyst-supplied-alpha/README.md>).
-- [Scientific presentation](PR-PRESENTATION.md), [evidence companion](PR-SCIENTIFIC-EVIDENCE.md) and [objection lineage](OBJECTION-LINEAGE.md).
-
-The most recent blind review evaluated m199. [m200 implements 6.2 and 6.3](<iterative review/evaluations/analyst-supplied-alpha/6/README.md>). Finding 6.1, stabilization-skip sensitivity, is open for discussion. The submitted edition uses the fourth accumulating week as the reference. The draft branch packages the candidate for review, with production code and manuscript available at the repository root.
+Start with the [lead-author briefing](PR-BRIEFING.md). The [objection lineage](OBJECTION-LINEAGE.md) records the earlier findings and decisions.

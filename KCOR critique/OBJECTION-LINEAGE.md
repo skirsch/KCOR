@@ -1,5 +1,7 @@
 # Objection lineage and hierarchy
 
+> **Current decision.** m201 restores the early fixed-rate fitter. Findings and decisions from the joint-rate edition below are historical. See the [rollback record](<iterative review/candidates/m201/README.md>) for the implementation and completed replays.
+
 This is the cross-round scientific work index, not the lead-author briefing. Each objection keeps its original x.y identifier and evidence folder. A direct return means a later review explicitly challenges a still-unresolved part of an earlier objection; a related link means a shared mechanism or evidence dependency, not that a previously corrected objection is reopened. Root-cause families organize the whole history; objections may have links across families. Implementation and independent closure are different statuses.
 
 ## Root-cause hierarchy

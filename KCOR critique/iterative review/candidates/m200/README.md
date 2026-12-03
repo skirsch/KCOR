@@ -16,4 +16,4 @@ The materializer verifies SHA-256 hashes for all 1,415 candidate files before wr
 
 ## Rebuild the manuscript
 
-The [clean PDF](../../KCOR-clean.pdf) and [linked redline PDF](../../KCOR-redline.pdf) are ready to read. Within the materialized edition, build `documentation/preprint/paper.tex` with XeLaTeX. For the redline, copy [redline.tex](redline.tex) into that same preprint directory. Run XeLaTeX twice from there on each source to resolve cross-references. In the redline PDF, select the bracketed objection labels to jump to their descriptions.
+The [clean PDF](overlay/documentation/preprint/paper.pdf) and [linked redline PDF](KCOR-redline.pdf) are ready to read. Within the materialized edition, build `documentation/preprint/paper.tex` with XeLaTeX. For the redline, copy [redline.tex](redline.tex) into that same preprint directory. Run XeLaTeX twice from there on each source to resolve cross-references. In the redline PDF, select the bracketed objection labels to jump to their descriptions.

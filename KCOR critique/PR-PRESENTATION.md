@@ -1,6 +1,20 @@
 # KCOR revision — findings for the lead author
 
-**25 November 2026 | Start here**
+> **Current decision.** m201 restores the early fixed-rate fitter. Findings and decisions from the joint-rate edition below are historical. See the [rollback record](<iterative review/candidates/m201/README.md>) for the implementation and completed replays.
+
+**2 December 2026 | Lead-author review**
+
+## Current m201 results
+
+| Check | Current m201 result |
+|---|---|
+| Table 8 | All six intervals include 1. Every comparison has a contributing residual flag. [Replay](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>) |
+| Czech S6 | W24 pooled dose 2 versus dose 0 is 1.074 [1.033, 1.116] through 2024-W16. [Replay](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>) |
+| January reference comparison | W24 births 1950–1959 give 1.369 [1.201, 1.560] with the four-week reference and 1.355 [1.191, 1.543] with the fixed fitted-rate ratio. [Sweep](analysis/czech-fitted-reference/january-fixed-rate/README.md) |
+| Corrected quiet slope | W24 pooled dose 0 gives 10.6% per year [9.0%, 12.1%]. The W47 plot illustrates calibration during winter weeks outside the quiet windows. [Slope check](analysis/czech-quiet-baseline/README.md) |
+| No-wave coverage | The historical fixed-rate check covered 1 in 78/100 datasets. The separate four-week-reservation trial covered 1 in 98/100. [Coverage evidence](<iterative review/candidates/m201/README.md>) |
+
+The following sections document the earlier findings and proposed corrections.
 
 For a short, plain-language introduction, see the [simplified briefing](PR-BRIEFING.md).
 
@@ -22,7 +36,7 @@ The objective remains the same: compare cumulative mortality hazards after accou
 
 These causes are not interchangeable. In particular, an optimizer defect can be fixed, whereas limited information cannot be created by a better optimizer. The distinction is central to the revision.
 
-## 2. Main finding: all-window fitting fixes the numerical instability, not the information limit
+## 2. Historical comparison of fitter stability
 
 The chain observed in the difficult multi-window case is:
 
@@ -39,7 +53,7 @@ The earlier joint fitter estimated k and theta together in the first window but 
 
 The old apparent high coverage arose with unusably wide intervals. The new candidate provides meaningful precision in this stress design. In the matched 2022 Table 8 replay, all three 95% intervals narrow substantially; for example, pair 1/0 moves from 1.030 [0.322, 1.236] to 1.012 [0.968, 1.055]. The 2021 results are broadly unchanged, with modestly wider intervals. Coverage in sampled studies is not universally improved.
 
-**Proposed change:** adopt the all-window common-parameter fitter, subject to approval and integration. [Full stress, Table 8 and coverage comparisons](PR-SCIENTIFIC-EVIDENCE.md#1-all-window-joint-fitting-and-uncertainty-coverage).
+**Decision:** the early fixed-rate fitter is restored in m201 to keep the baseline tied to the start. [Full stress, Table 8 and coverage comparisons](PR-SCIENTIFIC-EVIDENCE.md#1-all-window-joint-fitting-and-uncertainty-coverage).
 
 ## 3. New theoretical finding: poor frailty precision does not necessarily imply poor KCOR precision
 
@@ -109,10 +123,10 @@ See [full correction table](PR-SCIENTIFIC-EVIDENCE.md#5-implemented-mathematical
 
 ## 7. Scientific conclusions and approval requested
 
-The primary recommendation is the common-parameter all-window fitter. The theoretical work establishes a way to reason about frailty and endpoint precision, rather than expecting an optimization change to solve a lack of information. The exact nonlinear and proportional entry candidates address separate, demonstrated model-consistency errors. All of these have matched numerical evidence; they also have limitations.
+The candidate restores the first-four-week baseline. The theoretical calculations continue to describe how few deaths and short windows limit frailty resolution. Retain the narrower two-stage method as a matched trial until its broader performance is understood.
 
 The lead author should decide on:
-- adoption of the new all-window fit and final interval pipeline;
+- fixed-rate replays of estimates and uncertainty previously calculated with the common-rate fitter;
 - inclusion of the theoretical precision limits and higher-information contamination companion;
 - adoption of the nonlinear survivor-law and entry corrections, including the deficit attribution convention;
 - final empirical reporting and sensitivity-only interpretation of alpha.

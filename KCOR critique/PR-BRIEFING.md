@@ -1,21 +1,25 @@
-# KCOR revision - lead-author briefing
+# KCOR revision — lead-author briefing
 
 ## Why we investigated
 
-- **Table 8:** Two original 2022 negative-control intervals excluded 1: 1.0756 [1.055, 1.097] and 1.0911 [1.070, 1.112]. Recalculated intervals included 1 but were sometimes very wide. Low frailty was difficult to estimate.
-- **Contamination:** With no added mortality, mean KCOR was 1.050 [1.034, 1.066], despite a known true value of 1.
+Two original Table 8 negative-control intervals excluded 1. Replays showed that frailty was hard to estimate precisely in some cohorts. A synthetic contamination test also gave **1.050 [1.034, 1.066]** with zero added hazard and a known target of 1. Weak information about frailty and unstable numerical fits explained part of the problem. The review also found specific errors in weekly and wave equations, resampling, software and reporting.
 
-Two fundamental causes emerged: insufficient statistical information about frailty and numerical instability caused by carrying a weak initial fit into the later fit. We also found specific mistakes in wave equations, uncertainty calculations, validation experiments and software. The objective of KCOR is unchanged.
+## What m201 changes and what the checks found
 
-**Review status:** [m200](CURRENT-STATE.md) is the candidate for lead-author review. The categories below run from fundamental method proposals to reporting and labeling.
+1. **Restore the early baseline.** Estimate the baseline rate from the first four accumulating weeks. Keep it fixed while estimating frailty from the designated quiet weeks. The earlier all-window trial estimated both parameters across follow-up, so later mortality could move the baseline. For Czech W24 births 1950–1959 through January 1, 2023, the archived all-window fit gave **1.397 [1.216, 1.601]** with the four-week reference and **0.965 [0.924, 1.009]** with the fitted-rate reference. With the m201 fit these are **1.369 [1.201, 1.560]** and **1.355 [1.191, 1.543]**. [W20–W35 comparison](analysis/czech-fitted-reference/january-fixed-rate/README.md)
+2. **Keep the two-stage fitter experimental.** The historical fixed-rate no-wave study covered the true KCOR of 1 in **78/100** datasets [exact 95% interval 68.6%, 85.7%]. A separate experiment set aside four weeks for baseline calibration and used the other 39 quiet weeks to fit frailty. It covered **98/100** [exact 95% interval 93.0%, 99.8%]. For true frailty variance 0.5, the mean fit was **0.548 [0.495, 0.601]**. [Matched simulation](<iterative review/candidates/m201/README.md>)
+3. **Measure what the data can resolve.** The theoretical precision calculation shows how cohort size, death counts, frailty and the placement of quiet windows limit the accuracy of the frailty and KCOR estimates. A historical larger-cohort companion to the zero-addition experiment gave **1.0013 [0.9993, 1.0033]** at five million per cohort. [Precision and contamination evidence](PR-SCIENTIFIC-EVIDENCE.md)
+4. **Correct the optional wave and entry calculations.** The exact weekly calculation carries forward how a nonlinear wave changed the survivor population. The proportional entry calculation accounts for exposure before the first quiet window. The Czech wave exponent is analyst-supplied for sensitivity analysis. [Wave and entry evidence](PR-SCIENTIFIC-EVIDENCE.md#4-nonlinear-wave-inversion-and-mortality-before-the-initial-quiet-period)
+5. **Recompute the Czech validation and worked example.** All six Table 8 intervals contain 1. Each comparison still has a contributing residual flag. In S6, pooled W24 dose 2 versus dose 0 through 2024-W16 is **1.074 [1.033, 1.116]**, compared with **1.103 [1.053, 1.157]** in m200. Both replays use 999 matched person-bootstrap draws. [Tables, intervals and diagnostics](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>)
+6. **Check the corrected age slope.** In Czech W24 dose 0, the pooled corrected log-hazard slope is **10.6% per year [9.0%, 12.1%]**, or **+2.1 percentage points [+0.5, +3.6]** above the input of 8.5%. Each birth-decade interval includes zero residual. W47 is a winter-calibration stress case because W49–W52 fall outside the designated quiet windows. [Plots and every age band](analysis/czech-quiet-baseline/README.md)
 
-**Priority for lead-author review. The KCOR reference changes the Czech result.** With the same adjusted endpoint on January 1, 2023, the W24 dose-2 versus dose-0 comparison for births in 1950–1959 is **1.397 [1.216, 1.601]** with the four-week reference and **0.965 [0.924, 1.009]** with the fitted baseline ratio (95% person-bootstrap intervals). The four-week reference measures early observed mortality, while the fitted reference estimates the starting baseline using all quiet windows. The comparison shows how much the result depends on the reference and warrants a separate decision on which comparison KCOR should report. [Enrollment sweep, diagnostics and source code](analysis/czech-fitted-reference/README.md)
+> Intervals for Czech contrasts and slopes are 95% person-bootstrap intervals. Brackets around simulation means give 95% Monte Carlo intervals.
 
 ## A. Fundamental algorithm and scientific propositions
 
 | Category | Before | Proposed change and what it addresses |
 |---|---|---|
-| A1. All-window joint fitter | Estimate k early, then theta with k fixed; the intermediate joint fit used only the first window for both. | Jointly fit one baseline scale k and enrollment variance theta across all quiet windows, recomputing gap offsets for each candidate pair. Reduces instability and propagation of weak seed estimates. [2.7](objections/2.7/README.md) |
+| A1. Early four-week baseline | The common-rate trial refit k across all quiet windows. | Restore the early fixed rate. Later quiet weeks estimate frailty. The two-stage alternative remains experimental. [Rollback record](<iterative review/candidates/m201/README.md>) |
 | A2. Theoretical precision limits | Empirical uncertainty without a mathematical benchmark. | Relate attainable frailty and KCOR precision to population size, deaths, variance and quiet-window timing using Fisher information with gap survival. Separates irreducible uncertainty from fitter failure. [Precision evidence](PR-SCIENTIFIC-EVIDENCE.md#2-theoretical-limits-of-frailty-and-kcor-precision) |
 | A3. Nonlinear wave inversion | Approximate cumulative correction assuming gamma-like survivors. | Solve weekly conditional survival for wave exposure and carry both cumulative exposures forward. Accounts for the non-gamma survivor distribution; retains total reference-frailty exposure B+W. [1.2](objections/1.2/README.md) |
 | A4. Consistent wave-period fitter | Fit quiet mortality with a gamma model after nonlinear selection. | Use the same specified survivor law for fitting and inversion. Corrects inconsistent frailty estimates; exact recovery with known model inputs. [1.2](objections/1.2/README.md) |
@@ -25,14 +29,7 @@ Two fundamental causes emerged: insufficient statistical information about frail
 | A8. Higher-information contamination experiment | Small-cohort biased null confused added contamination with sampling/fitting bias. | Retain the original stress experiment and add larger cohorts; isolate finite-information bias from excess-mortality effects. [2.7](objections/2.7/README.md) |
 | A9. Alpha identification | Historical pooled objective near 1.18-1.19 could be misconstrued as an identified exponent. | Retain alpha=1.18 as sensitivity only; the new machinery does not establish identification in Czech data. No redesign or new exponent proposed. [1.4](objections/1.4/README.md) |
 
-**Most important numerical findings**
-
-- All-window fitting reduced the 2022 Table 8 interval widths by 73-90% in the matched fitter comparison. In a known-null stress case, the point changed from 812.675 [0.848, 744.878] to 1.016 [0.875, 1.131].
-- The theoretical model-based KCOR interval width was 0.263 versus observed median bootstrap width 0.315 in the matched stress design. KCOR can be much better resolved than frailty itself.
-- Consistent survivor fitting moved the sampled known-null mean from 0.98982 [0.98493, 0.99471] to 1.00093 [0.99596, 1.00591]; coverage was unchanged. Proportional entry correction moved a separate sampled mean from 1.20386 [1.19425, 1.21347] to 0.99774 [0.99321, 1.00228].
-- Zero-contamination mean with the improved fitter: 1.0494 [1.0305, 1.0684] at 50,000 per cohort and 1.0013 [0.9993, 1.0033] at five million. The larger study explains, rather than hides, the low-information limitation.
-
-These are specific matched studies, not universal performance guarantees. Simulation-average intervals describe Monte Carlo uncertainty; stress-case intervals are person-bootstrap intervals. The empirical Table 8 control has no known exact null. Approve the proposed scientific/algorithmic choices separately, including the attribution rule for below-baseline wave weeks (keep prior wave exposure, add zero wave exposure, recover a smaller proportional increment).
+The numerical comparisons supporting these changes are in the [scientific evidence](PR-SCIENTIFIC-EVIDENCE.md). Joint-rate results remain available as historical comparisons. The m201 replays above use the early fixed rate.
 
 ## B. Mathematical and numerical correctness
 
@@ -90,8 +87,8 @@ These are specific matched studies, not universal performance guarantees. Simula
 | E8. Method and interpretation wording | Outdated post-inversion-only wave description; k called gamma frailty parameter; some claims overstated scope. | Match current survivor-law fit and exact estimand; distinguish baseline level from frailty curvature and conditional descriptive from causal claims. [18.5](objections/18.5/README.md), [20.3](objections/20.3/README.md), [14.3](objections/14.3/README.md) |
 | E9. Editorial and artifact consistency | Incorrect cross-reference, stale TeX, missing figure intervals or superseded summary labels. | Correct specific references, captions, source alignment and linked redline; retain intended designs. [6.8](objections/6.8/README.md), [14.11](objections/14.11/README.md), [17.3](objections/17.3/README.md) |
 
-## Decision and next steps
+## Decisions for lead-author review
 
-The foundational propositions need lead-author consideration; routine corrections are implemented in the hypothetical candidate except the four explicitly open items. No further LLM evaluation is authorized yet. The latest review found no new core mathematical flaw under the stated working model. It did not establish universal coverage or causal identification.
+Review the m201 early fixed-rate choice, the experimental two-stage results, and the scope of optional wave and entry corrections. Stabilization-skip sensitivity remains open. The last blind round evaluated m199. The m201 replays and diagnostics are documented in the current package.
 
-[Current state](CURRENT-STATE.md) | [Full scientific presentation](PR-PRESENTATION.md) | [Detailed numerical and mathematical evidence](PR-SCIENTIFIC-EVIDENCE.md) | [Complete objection lineage](OBJECTION-LINEAGE.md) | [Candidate, clean paper and redline](<iterative review/candidates/m185/README.md>)
+[Current state](CURRENT-STATE.md) | [Full scientific presentation](PR-PRESENTATION.md) | [Detailed evidence](PR-SCIENTIFIC-EVIDENCE.md) | [Objection lineage](OBJECTION-LINEAGE.md) | [m201 candidate](<iterative review/candidates/m201/README.md>)

@@ -98,3 +98,7 @@ The author instructs that after the remaining objection discussion, do not start
 ### 1.4 historical alpha replay
 
 The [matched historical real-data analysis](../objections/1.4/alpha-pooled-replay/README.md) reproduces the published illustrative minima exactly; all-window and exact survivor fitting fail identification on the original grid, and exact-model minima track the extended lower boundary. No external scale was supplied. Keep 1.18 sensitivity-only and the new machinery experimental pending lead-author review. No new LLM evaluation, PR, or production/paper change.
+
+## Fixed-rate rollback (m201)
+
+Keep the original early fixed-rate strategy in the candidate. Preserve the matched two-stage trial reserving only four weeks as experimental evidence. The original coverage check retains the raw result and records the recentering diagnostic separately. See the [dependency and validation record](candidates/m201/README.md).

@@ -1,10 +1,19 @@
 # KCOR revision: detailed scientific evidence
 
+> **Current decision.** m201 restores the early fixed-rate fitter. Findings and decisions from the joint-rate edition below are historical. See the [rollback record](<iterative review/candidates/m201/README.md>) for the implementation and completed replays.
+
 **Companion to the [lead-author presentation](PR-PRESENTATION.md) | 25 November 2026**
 
 This briefing presents the scientific results of the KCOR revision, from the most consequential mathematical and numerical findings to specific implementation and manuscript corrections. It distinguishes tested candidate changes that await lead-author approval from changes already incorporated into the revised edition.
 
-## Executive summary
+## Current m201 evidence
+
+- [Table 8 and Czech S6, with matched bootstrap and flags](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>)
+- [January 2023 endpoint references across W20–W35](analysis/czech-fitted-reference/january-fixed-rate/README.md)
+- [Quiet-window hazard slopes by age and W47 baseline timing](analysis/czech-quiet-baseline/README.md)
+- [Historical fixed-rate coverage and the experimental two-stage replay](<iterative review/candidates/m201/README.md>)
+
+## Executive summary of the earlier investigations
 
 The investigation of the objections in PR #5 exposed three distinct numerical and statistical issues: the fitting procedure could preserve a poor first-window estimate, low mortality can make small frailty variances statistically difficult to identify, and the nonlinear wave correction uses an approximate survivor distribution during the wave.
 

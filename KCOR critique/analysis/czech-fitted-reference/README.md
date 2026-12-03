@@ -1,5 +1,7 @@
 # Czech enrollment sweep with two KCOR references
 
+[The m201 early fixed-rate replay](january-fixed-rate/README.md) follows the same endpoint and matched resampling. The results below describe the archived joint-rate analysis.
+
 The 2021-W24 comparison for births in 1950–1959 moves from **1.397 [1.216, 1.601]** with the four-week reference to **0.965 [0.924, 1.009]** with the fitted baseline reference. For the archived all-ages grouping, it moves from **1.136 [1.086, 1.193]** to **0.998 [0.981, 1.013]**. Both comparisons use the same dose-2 to dose-0 ratio of frailty-adjusted cumulative hazards through the week ending January 1, 2023. Within each enrollment, both references use the same 999 person-bootstrap draws and both baseline and frailty are refitted in each draw.
 
 The four-week reference divides by the adjusted mortality ratio observed during the first four accumulating weeks, after the two-week stabilization skip. The fitted reference divides by the ratio of the baseline rates `k2/k0` estimated with the all-window joint fitter. The two denominators answer different questions about the same endpoint. This comparison uses proportional KCOR and provides evidence for evaluating the choice of reference. The reported intervals are pointwise and the enrollment cohorts overlap.

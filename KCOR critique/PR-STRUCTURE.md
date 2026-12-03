@@ -1,6 +1,8 @@
-# Forthcoming KCOR revision PR: proposed structure
+# KCOR draft PR review guide
 
-**Lead-author review package — 25 November 2026.** Prepared on an isolated review branch; proposed method changes remain experimental. The lead author should first review the scientific findings and candidate choices. The current local revised sources and both manuscript PDFs remain unchanged. This is a working packaging document, not the lead-author scientific presentation.
+> **Current decision.** m201 restores the early fixed-rate fitter. Findings and decisions from the joint-rate edition below are historical. See the [rollback record](<iterative review/candidates/m201/README.md>) for the implementation and completed replays.
+
+**Lead-author review package — 2 December 2026.** [Draft PR #6](https://github.com/skirsch/KCOR/pull/6) packages the [m201 candidate](<iterative review/candidates/m201/README.md>). The [briefing](PR-BRIEFING.md) gives the current results. The grouping and archive notes below preserve the review's history.
 
 ## 1. What remains from the objections
 
@@ -9,7 +11,7 @@ All 19 numbered objection records across the three review series (six in series 
 | ID | Remaining substantive issue | Current position |
 |---|---|---|
 | [1.2](objections/1.2/README.md) | Exact in-wave nonlinear exposure and survivor-law consistency | Corrections to the existing equation are implemented. Exact weekly inversion and consistent survivor fitting have been tested separately. Approval is needed for adoption and the weekly deficit convention. |
-| [1.3](objections/1.3/README.md) | Fitter stability and uncertainty calibration | Person-bootstrap and MC fixes are implemented. All-window common-k/theta candidate and matched coverage work are complete; decision on adoption and validation of the final integrated pipeline remain. Coverage is not established universally. |
+| [1.3](objections/1.3/README.md) | Fitter stability and uncertainty calibration | Person-bootstrap and MC fixes are implemented. m201 restores the early fixed rate and packages the matched empirical replays. The four-week-reservation experiment remains for lead-author review. |
 | [1.4](objections/1.4/README.md) | Interpretation/reporting of empirical controls and alpha | Table 8 replay complete. Reporting choice depends on final fitter and flags. Historical pooled alpha replay and shape-information study fail identification; retain 1.18 as sensitivity-only and defer further alpha investigation. |
 | [2.7](objections/2.7/README.md) | Bias with low information at zero added hazard | Unsupported threshold claim corrected. Mechanism and cohort-size experiment complete. Discuss adding the 5M-per-cohort companion, retaining the intended original stress experiment, and incorporating theoretical information limits. Finite-sample bias itself is not eliminated. |
 | [3.2](objections/3.2/README.md) | Pre-entry mortality and mixed quiet/wave periods | Proportional entry correction and exact nonlinear candidate tested, not adopted. Lead-author decision on entry correction, labeled wave eligibility and any fitting changes. Unlabeled mixed-wave exposure remains a limitation. |
@@ -39,7 +41,7 @@ Order commits so that mechanical corrections and already-approved changes can be
 | A | Preserve baseline and revision selection; add concise release/selection instructions and objection index | [Version workspace](<iterative review/README.md>); no destructive folder cleanup. |
 | B | Correct weekly integration, gamma inversion, gap/entry indexing, and diagnostics; retain the intended contamination experiment | 1.6, 2.2–2.4, 2.8, 3.1; distinguish approved entry-index correction from candidate 3.2. |
 | C | Correct person resampling, MC processing, subgroup pooling and test provenance | 1.3, 2.5, 2.6, 2.9, 3.3; include tests and reproduction of Table 8/Table 9. |
-| D | Adopt all-window common-k/theta joint fitter, if approved | [Stress and coverage results](objections/1.3/all-window-coverage/README.md); final default and integration to be decided. |
+| D | Restore the early fixed-rate fitter | [Stress and coverage results](objections/1.3/all-window-coverage/README.md); final default and integration to be decided. |
 | E | Exact nonlinear survival and pre-entry accounting, only if approved | [Consistent survivor fit](objections/3.2/nonlinear-survivor-fit/README.md), [weekly inversion](objections/1.2/all-window-weekly-survival/README.md), [entry-aware study](objections/3.2/all-window-entry/README.md). |
 | F | Scientific additions and final validation tables/figures if approved | [Information limits](objections/2.7/low-frailty/theoretical-limits/README.md), [contamination](objections/2.7/all-window-contamination/README.md), [alpha replay](objections/1.4/alpha-pooled-replay/README.md). Alpha remains sensitivity-only; no experimental estimator adopted. |
 | G | Remaining manuscript clarifications, generated clean/redline PDFs, final evidence and presentation | [Revision records](revision-records.md), scientific presentation, original review identifiers. |
@@ -56,36 +58,8 @@ The review branch is based on 82f546cd, the PR #5 merge, verified against the up
 - Include the numbered evidence, reproducible scripts, concise machine-readable numerical results and relevant figures. Keep candidate-only trials clearly separate. Audit generated outputs, repeated bundles, temporary files, Python caches, large files and registry-derived data before packaging; preserve local archives and reproducibility. Do not add raw registry data or intermediate work products indiscriminately.
 - Compare the actual final source diff and the two PDFs against the manuscript claims, verification records, and decisions. Regenerate affected results, including uncertainty intervals, using the approved pipeline. Use the existing manifest and test records as evidence, not as a claim of completed final integration.
 
-## 5. Proposed PR description
+## 5. Draft PR contents and preparation status
 
-**Proposed title:** Resolve KCOR review objections and strengthen mathematical and numerical validation
-
-### Summary
-
-This revision builds on merged PR #5. It addresses the mathematical, software, statistical and presentation issues raised in the original independent review and subsequent review of the revised method, preserving the original KCOR objective and experiment intent.
-
-### Major findings
-
-- An all-window joint fit of the common baseline scale and frailty variance substantially reduces numerical instability in the low-information stress experiment. The earlier joint fitter had a median 95% interval width of 213.056 versus 0.315 with the all-window candidate. The main candidate results and remaining precision and coverage limitations are presented separately.
-- Model-based information limits explain why low frailty variance can be difficult to estimate, and why precise KCOR endpoints and precise frailty estimates are not the same requirement. The zero-addition contamination mean approaches the known target in the higher-information experiment.
-- Exact nonlinear survivor-law modeling addresses a deterministic inconsistency in the previous wave approximation. Known-truth tests support the candidate; fitted-data coverage and mixed-wave limitations are explicitly reported.
-- Replaying the original pooled Czech alpha objective with the improved machinery does not identify alpha. The forced exponent of 1.18 remains sensitivity-only.
-
-### Implemented corrections
-
-Weekly integration and inversion, gap and wave boundary handling, nonpositive gap diagnostics, person-bootstrap and MC processing, validation-study provenance, and corresponding manuscript clarifications. See the numbered evidence and redline for specific changes. This paragraph will reflect the final approved source diff; experimental fitter and nonlinear changes are not included by implication.
-
-### Review guide
-
-Start with the [scientific presentation](PR-PRESENTATION.md), followed by the [clean paper](<iterative review/KCOR-clean.pdf>) and [linked redline](<iterative review/KCOR-redline.pdf>). The [numbered critique index](README.md) links each objection to its evidence and correction.
-
-### Validation and limitations
-
-Matched known-truth simulations, person-bootstrap intervals, full-workbook checks, empirical controls, theoretical precision diagnostics, and original-objective reproduction are documented. The studies support specific tested settings, not universal coverage. The final approved defaults, regenerated tables, and residual limitations will be stated explicitly before submission.
-
-## 6. Preparation status
-
-- Complete: all numbered objections examined, scientific presentation and evidence index maintained, source snapshot manifest verified, initial PR structure drafted.
-- Awaiting lead author: adoption choices in section 1, scientific additions and final reporting.
-- After approval: assemble only approved source changes into the review branch, regenerate the clean/redline PDFs and affected validation results, check the actual diff and finalize the PR description.
-- No more LLM review iterations until the lead author sees the findings and the user explicitly decides to resume. This branch is for lead-author review, not adoption of the experimental fitter.
+- The review branch carries the active m201 early fixed-rate candidate with its clean manuscript, linked redline against m200, and completed empirical replays.
+- The [quiet-baseline evidence](analysis/czech-quiet-baseline/README.md) and the [January fixed-rate replay](analysis/czech-fitted-reference/january-fixed-rate/README.md) are companion diagnostics for review.
+- The [current state](CURRENT-STATE.md) records the last blind review and open stabilization-skip finding. Selecting approved changes for integration at the repository root remains a separate decision.
