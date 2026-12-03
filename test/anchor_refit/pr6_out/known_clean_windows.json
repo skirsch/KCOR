@@ -1,0 +1,117 @@
+[
+  {
+    "scenario": "null",
+    "truth": 1.0,
+    "early": 0.9999999999999869,
+    "fitted": 0.9999999999999996,
+    "quiet_weeks": 104,
+    "params": [
+      {
+        "k": 0.0009991829149716364,
+        "theta": 3.9999999999999827,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      },
+      {
+        "k": 0.000499591457485819,
+        "theta": 0.5000000000000735,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      }
+    ]
+  },
+  {
+    "scenario": "early_transient_harm",
+    "truth": 1.053449842796439,
+    "early": 0.7547339194386656,
+    "fitted": 1.024624062360704,
+    "quiet_weeks": 92,
+    "params": [
+      {
+        "k": 0.0009991829149716338,
+        "theta": 3.9999999999999503,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      },
+      {
+        "k": 0.0005541042901011762,
+        "theta": 3.0353814352823925,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      }
+    ]
+  },
+  {
+    "scenario": "late_transient_harm",
+    "truth": 1.0555883955066985,
+    "early": 1.0555883955066856,
+    "fitted": 1.0555883955066954,
+    "quiet_weeks": 92,
+    "params": [
+      {
+        "k": 0.0009991829149716364,
+        "theta": 3.999999999999987,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      },
+      {
+        "k": 0.0004995914574858209,
+        "theta": 0.500000000000095,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      }
+    ]
+  },
+  {
+    "scenario": "late_transient_benefit",
+    "truth": 0.9444116044933015,
+    "early": 0.9436273771942699,
+    "fitted": 0.9433917142868009,
+    "quiet_weeks": 92,
+    "params": [
+      {
+        "k": 0.0009991829149716364,
+        "theta": 3.999999999999987,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      },
+      {
+        "k": 0.00049969994502549,
+        "theta": 0.4674251959848757,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      }
+    ]
+  },
+  {
+    "scenario": "delayed_sustained_harm",
+    "truth": 1.3920415248492337,
+    "early": 1.3920415248491522,
+    "fitted": 1.3920415248491738,
+    "quiet_weeks": 24,
+    "params": [
+      {
+        "k": 0.0009991829149716338,
+        "theta": 3.9999999999995284,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      },
+      {
+        "k": 0.000499591457485816,
+        "theta": 0.4999999999982565,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      }
+    ]
+  }
+]

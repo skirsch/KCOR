@@ -1,0 +1,56 @@
+[
+  {
+    "week": 20,
+    "early": 1.125338502137211,
+    "fitted": 0.9831184282373091,
+    "archived_early": 1.1253385043993414,
+    "archived_fitted": 0.98311842682202,
+    "fit_end": "2024-10-07",
+    "fit_weeks": 178,
+    "parameters": [
+      {
+        "k": 0.0004901648728947215,
+        "theta": 7.5297679026168955,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": true
+      },
+      {
+        "k": 0.00029700274969449283,
+        "theta": 4.483145453580681,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      }
+    ],
+    "archived_flagged_draws": 987,
+    "archived_draws": 999
+  },
+  {
+    "week": 24,
+    "early": 1.3967195314025045,
+    "fitted": 0.9647632977485385,
+    "archived_early": 1.3967195348124852,
+    "archived_fitted": 0.9647632966100316,
+    "fit_end": "2024-10-07",
+    "fit_weeks": 174,
+    "parameters": [
+      {
+        "k": 0.0005605698808486878,
+        "theta": 7.761925450569087,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": false
+      },
+      {
+        "k": 0.0001880799985203505,
+        "theta": 9.781875224740546e-29,
+        "success": true,
+        "status": "ok",
+        "sampling_flag": true
+      }
+    ],
+    "archived_flagged_draws": 977,
+    "archived_draws": 999
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "base_n": 12125969,
+  "base_missing_age": 1630992,
+  "base_missing_sex": 1619804,
+  "base_missing_either": 1630992,
+  "initiators2021_n": 6816865,
+  "initiators2021_missing_age": 0,
+  "initiators2021_missing_sex": 0,
+  "initiators2021_missing_either": 0,
+  "unknown_age_ever_first_dose": 1,
+  "unknown_age_recorded_death": 63695,
+  "unknown_age_recorded_infection": 11187,
+  "third_without_second_firstbrand_CO04": 168921,
+  "third_without_second_firstbrand_CO09": 265,
+  "third_without_second_firstbrand_CO20": 183,
+  "third_without_second_firstbrand_CO21": 15,
+  "third_without_second_firstbrand_CO24": 1,
+  "third_without_second_firstbrand_CO26": 1,
+  "third_without_second_firstbrand_CO22": 2
+}

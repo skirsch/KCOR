@@ -1,0 +1,13 @@
+brand,metric,count
+CO01,n,4881042
+CO01,prior_first_infection,811963
+CO01,recent_infection,4174
+CO01,prior_hosp,49836
+CO01,sameweek_death,193
+CO01,dccipos,763761
+CO02,n,495535
+CO02,prior_first_infection,78660
+CO02,recent_infection,602
+CO02,prior_hosp,7412
+CO02,sameweek_death,45
+CO02,dccipos,81963

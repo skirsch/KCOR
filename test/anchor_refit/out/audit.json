@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "simulation_scenarios": 7,
+  "simulation_sampled_datasets": 700,
+  "empirical_enrollments": 2,
+  "empirical_bootstrap_datasets": 400,
+  "checks": [
+    "source and script hashes match executed manifest",
+    "all paired estimates present and finite",
+    "no duplicate result keys",
+    "original/expected-count estimates excluded from resamples",
+    "exact discrete fitted null recovers one",
+    "empirical risk sets close exactly"
+  ],
+  "limitations": [
+    "No bootstrap coverage claim",
+    "Numerical convergence is not model validity",
+    "Lower-bound theta frequencies reported separately from production warning flags"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "commit": "82f546cd5cc1af2ea99e4501a1aa92d0c9335f78",
+  "source_sha256": "3d9e0320739baa3d11b1058e8b134335f7edcd9a0d7df6ec22234c2abf1f49ef",
+  "script_sha256": "0a6ff80f363311b8f8fecbc59d740241c576e23e04188b550839ddc0e7976df2",
+  "parameters": {
+    "reps": 100,
+    "bootstrap": 200,
+    "seed": 20261201,
+    "mode": "all"
+  },
+  "gamma_per_week": 0.0016346153846153847,
+  "simulation_weeks": 104,
+  "people_per_arm": 1000000,
+  "theta": [
+    4.0,
+    0.5
+  ],
+  "baseline_k": [
+    0.001,
+    0.0005
+  ],
+  "nph_correction": false,
+  "empirical_source": "C:\\Users\\stk\\Documents\\GitHub\\KCOR\\data\\Czech\\KCOR_CMR.xlsx",
+  "empirical_source_size": 110943222,
+  "empirical_source_mtime": 1777925926.0,
+  "empirical_fit_cutoff": "2023-01-01",
+  "empirical_skip_weeks": 2,
+  "anchor": "four accumulating weeks, index 3",
+  "warning": "Independent sensitivity audit; not reproduction of coauthor script. No CI coverage claim."
+}

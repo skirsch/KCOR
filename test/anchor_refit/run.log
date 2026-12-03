@@ -1,0 +1,11 @@
+simulation completed: null
+simulation completed: early_transient_harm
+simulation completed: late_transient_harm
+simulation completed: late_transient_benefit
+simulation completed: sustained_from_start_harm
+simulation completed: sustained_from_start_benefit
+simulation completed: delayed_sustained_harm
+extracted 2021_20 166
+extracted 2021_24 158
+empirical completed: 2021_20
+empirical completed: 2021_24

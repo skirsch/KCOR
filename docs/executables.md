@@ -2,6 +2,39 @@
 
 This guide lists the main KCOR executable entry points and their usual inputs/outputs.
 
+## Czech pretreatment covariate and design audit
+
+- Paths: `test/causal_design_audit/audit_registry.py`, `test/causal_design_audit/check_demographics.py`.
+- Purpose: full read-only field/timing/missingness audit and descriptive comparison-stratum overlap; follow-up distinguishes birth-year sentinel missingness and dose-slot semantics. Does not estimate causal effects.
+- Commands: `python test/causal_design_audit/audit_registry.py`; `python test/causal_design_audit/check_demographics.py`.
+- Input: `data/Czech/records.csv`; Python with pandas and numpy. Full scan uses 400,000-row chunks; follow-up uses 500,000.
+- Outputs: `test/causal_design_audit/out/` aggregate CSV/JSON and source/script provenance manifest; interpretation in `REPORT.md`, official methodology in `source/`.
+- Assumptions: representative-person rule retains first infection or no recorded infection; row ID is not a longitudinal patient key. Overlap pools use known sex and birth-band starts 1900–1995, not exact adult ages. Pool membership counts are not trial assignments, and repeat week memberships are not unique people.
+
+## Anchor and parameter-refit sensitivity audit
+
+- Path: `test/anchor_refit/run_comparison.py`.
+- Purpose: separate final normalization changes from joint k/theta refitting,
+  with exact expected-count and sampled known-effect simulations and paired
+  empirical person bootstraps. Does not modify production analysis.
+- Command: `python test/anchor_refit/run_comparison.py --reps 100 --bootstrap 200`.
+- Inputs: current `code/KCOR.py`, Czech configuration, `data/Czech/KCOR_CMR.xlsx`.
+- Outputs: `test/anchor_refit/out/` CSV tables, provenance manifests, and simulation plot.
+- Options: `--mode simulation|empirical|all`, `--seed`; default seed 20261201.
+- Assumptions: NPH off; empirical fits end January 1, 2023; all-weeks refit is
+  an independent sensitivity estimator, not a reproduction of coauthor code.
+- Details: `test/anchor_refit/README.md`.
+- Output verification: `python test/anchor_refit/audit_outputs.py`; checks paired
+  completeness and provenance, writes `audit.json`, paired contrasts, diagnostic
+  rates and the empirical plot without rerunning fits.
+- PR #6 follow-up: `python test/anchor_refit/test_pr6_fix.py --reps 100` tests
+  frozen m185 against the seven known-effect scenarios, adds a genuine untreated
+  calibration experiment, and reproduces W20/W24 original points. Uses the minimal
+  hashed snapshot in `test/anchor_refit/pr6_source/`; writes `pr6_out/`.
+- Clean-window sensitivity: `python test/anchor_refit/pr6_clean_windows.py` tests
+  expected counts with simulator-known effect-free intervals; these labels are
+  not inferred from empirical data. See `test/anchor_refit/PR6_FINDINGS.md`.
+
 ## Root Makefile
 
 Path:

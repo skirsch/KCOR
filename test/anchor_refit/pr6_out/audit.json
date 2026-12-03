@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "expected_count_calibration_scenarios": 7,
+  "sampled_datasets_per_design": 700,
+  "empirical_original_points_reproduced": 2,
+  "scope": "not a CI coverage validation; adds untreated calibration data"
+}

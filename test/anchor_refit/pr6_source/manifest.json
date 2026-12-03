@@ -1,0 +1,13 @@
+{
+  "KCOR critique/iterative review/candidates/m185/overlay/code/KCOR.py": "0d6217a12000531f1ef45462d60fcd4f15c74d4972af303aa5d38b362fe32e64",
+  "KCOR critique/iterative review/candidates/m185/overlay/code/KCOR_CMR.py": "e697a3e0fcc070a3b13e03d2a8b1f0167132858412940fba6f7b666d28192c6c",
+  "KCOR critique/iterative review/candidates/m185/overlay/code/bootstrap_reporting.py": "2a721dc425553a11bbce00f933c83a0bff2082c34bced92ad5c828b1347aae71",
+  "KCOR critique/iterative review/candidates/m185/overlay/code/fixed_cohort_history.py": "5b45e3a16de91ae095c057dfa6c40028f860ed03b82015aa2b9743b1d00387da",
+  "KCOR critique/iterative review/candidates/m185/overlay/code/generate_kcor_workflow_figure.py": "2c7b6c81bd22f79e5d5ba745c943101fc557ce65ca3f2308f1466136ade2956e",
+  "KCOR critique/iterative review/candidates/m185/overlay/code/generate_sensitivity_figure.py": "7bbea65305b01ae3fc0b838c52744122525b691c50de1c69a9b71fb611397bf2",
+  "KCOR critique/iterative review/candidates/m185/overlay/code/kcor_survivor.py": "1965c50d56a886928a009c76c4bc848ba39b0e07de2344e3f5b8016bda6de39b",
+  "KCOR critique/iterative review/candidates/m185/overlay/code/manufacturer_history.py": "991079e54c642b7941ec6604a46024683c58fe2a4bf0e7a19857cdd814dc3026",
+  "KCOR critique/iterative review/candidates/m185/overlay/code/pooling.py": "a02a989a99d2517151a8df3c56795a29172ab325a16e4625cbcfb8eebb436c64",
+  "KCOR critique/analysis/czech-fitted-reference/data/Czech/Czech.yaml": "91d47188f2dc0dadb2b1cfdf313953212684384121cfbf3b63e9acae18b2a797",
+  "KCOR critique/analysis/czech-fitted-reference/january_2023_reference_intervals_by_age_1950.csv": "0c454a3f9d36d69795a70f12fed878328749083a8cacdee94a43958269a3192d"
+}

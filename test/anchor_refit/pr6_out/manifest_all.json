@@ -1,0 +1,11 @@
+{
+  "commit": "24040b00d2a1b6779f6d4bbbdb02c9f74d23b598",
+  "source_sha256": "0d6217a12000531f1ef45462d60fcd4f15c74d4972af303aa5d38b362fe32e64",
+  "script_sha256": "687bad5e9496a22f515e0e1ffe859aa5d8ec1f1869b08fec29f08268418036b4",
+  "reps": 100,
+  "seed": 20261202,
+  "calibration_weeks": 104,
+  "calibration_people_per_arm": 1000000,
+  "mode": "all",
+  "caveat": "Pre-treatment experiment adds information not available in original post-treatment-only experiment; independent sampled datasets for designs, not paired designs."
+}

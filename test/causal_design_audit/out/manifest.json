@@ -1,0 +1,10 @@
+{
+  "source": "C:\\Users\\stk\\Documents\\GitHub\\KCOR\\data\\Czech\\records.csv",
+  "size": 1417858285,
+  "sha256": "fd8cf16b1d09f08ec3d1209135ebd651153ac7b4b9a4392927d3d68decad107b",
+  "source_commit": "82f546cd5cc1af2ea99e4501a1aa92d0c9335f78",
+  "script_sha256": "7b1b11a78df64c0d5dba7ed45e944fd01af908757e96010df7a4a8772baddecc",
+  "chunksize": 400000,
+  "scope": "full read-only descriptive audit, no causal effect estimation",
+  "adult_overlap_rule": "birth-band start 1900..1995, sex 1 or 2, 2021 initiators; not exact adult age"
+}
