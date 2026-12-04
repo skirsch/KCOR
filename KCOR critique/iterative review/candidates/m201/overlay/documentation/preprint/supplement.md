@@ -1,0 +1,353 @@
+# KCOR Supplementary Information (SI)
+
+```{=latex}
+% Enforce Supplementary (S) numbering for figures and tables in the SI PDF.
+\renewcommand{\thefigure}{S\arabic{figure}}%
+\setcounter{figure}{0}%
+\renewcommand{\thetable}{S\arabic{table}}%
+\setcounter{table}{0}%
+```
+
+This document provides supplementary material supporting the KCOR methodology described in the main manuscript, including extended derivations, simulation studies, robustness analyses, and additional empirical results.
+
+## S1. Overview
+
+This SI is organized as follows:
+
+- **S1**: Overview
+- **S2**: Extended diagnostics and failure modes
+- **S3**: Positive controls (injected harm/benefit)
+- **S4**: Control-test specifications and simulation parameters
+- **S5**: Additional figures and diagnostics
+- **S6**: Extended Czech empirical application / illustrative registry analysis
+
+## S2. Extended diagnostics and failure modes
+
+This section describes the **observable diagnostics and failure modes** associated with the revised KCOR working assumptions and the corresponding identifiability criteria. Residual structure, unstable fits, or disagreement across quiet windows can reveal a violation. A disturbance that produces a trajectory consistent with the fitted model can pass all of these checks.
+
+The KCOR framework separates **working assumptions**, **empirical diagnostics**, and **identifiability criteria**; these are summarized below in Tables @tbl:si_assumptions–@tbl:si_identifiability.
+
+Table: KCOR working assumptions. {#tbl:si_assumptions}
+
+| Assumption | Description | Role in KCOR |
+|---|---|---|
+| A1 Cohort stability | Cohorts are fixed at enrollment with no post-enrollment switching or informative censoring. | Ensures cumulative hazards are comparable over follow-up |
+| A2 Shared external hazard environment | Cohorts experience the same background hazard over the comparison window, except for explicitly modeled extensions. | Prevents confounding by cohort-specific shocks |
+| A3 Enrollment-time frailty | Selection operates through time-invariant latent heterogeneity summarized by cohort-specific enrollment-time frailty variance $\theta_{0,d}$, estimated separately for each cohort. Under minimal aggregated data, $\theta_{0,d}$ is interpreted via curvature in cumulative-hazard space; constant multiplicative effects are not separately identifiable from baseline scale. Multiplying individual baseline hazards by a constant preserves the frailty variance. Multiplying observed cohort hazards by a constant changes the fitted variance (main text §2.4.4). | Defines the parameter targeted by the estimator |
+| A4 Adequacy of gamma frailty | Gamma frailty provides a reasonable approximation to observed depletion geometry. | Allows tractable inversion and normalization |
+| A5 Adequacy of Gompertz baseline | A fixed Gompertz age slope is a reasonable working approximation over the estimation horizon. | Anchors the structured baseline used to identify $\theta_{0,d}$ |
+| A6 Multi-window quiet-period validity | Prespecified quiet windows exist in which depletion can be identified without dominant external shocks. | Permits pooled identification across windows within each cohort |
+| A7 Structured offset additivity | When the delta path is used, wave effects are additive in cumulative-hazard space and persist forward after the wave ends. | Permits alignment of quiet windows through $\delta_i$ and $\Delta(t)$ |
+| A8 Optional NPH wave model | When the optional module is used, a prespecified power law with analyst-supplied $\alpha$ reasonably represents frailty-dependent wave hazard. Use the same survivor law for fitting and inversion (main text §2.7). | Supports optional NPH correction |
+
+Table: Empirical diagnostics associated with KCOR assumptions. {#tbl:si_diagnostics}
+
+| Diagnostic | Description | Observable signal |
+|---|---|---|
+| Skip-week sensitivity | Exclude early post-enrollment weeks subject to dynamic selection. | Stable fitted $\theta_{0,d}$ under varying skip weeks |
+| Seed-fit quality | Evaluate the nearest-window Gompertz seed fit. | Small residuals and plausible $\hat{k}_d$ / $\hat{\theta}_{0,d}^{(0)}$ |
+| Multi-window consistency | Refit after omitting or perturbing individual quiet windows. | Stable $\hat{\theta}_{0,d}$ and similar normalized trajectories |
+| Delta plausibility | Check reconstructed offsets and failure flags. | Positive / coherent offsets or transparent fallback |
+| Post-normalization linearity | Compare the normalized cumulative hazard with its fitted Gompertz curve. | Agreement with the fitted shape after allowing for the window offset |
+| Residual structure | Examine residuals in hazard space. | No systematic time-structure within or across windows |
+| KCOR(t) stability | Inspect KCOR trajectories following anchoring. | Stabilization rather than drift, interpreted diagnostically rather than as proof |
+| Optional NPH diagnostics | Compare fitted and observed quiet-window deaths and recompute KCOR across supplied exponents. | Similar or different fits and conclusions across exponents |
+
+Empirical illustration of the "Quiet-window perturbation" diagnostic is provided in The archived quiet-window scan, which scans monthly-shifted 12-month windows in Czech registry data.
+
+Table: Identifiability criteria governing KCOR interpretation. {#tbl:si_identifiability}
+
+| Criterion | Condition | Consequence if violated |
+|---|---|---|
+| I1 Diagnostic sufficiency | All required diagnostics pass. | Substantive interpretability not established |
+| I2 Information in quiet windows | The observed hazard trajectory distinguishes the baseline rate from the frailty variance with sufficient precision under the specified Gompertz model. | $\theta_{0,d}$ weakly identified |
+| I3 Multi-window coherence | Quiet windows remain consistent after alignment. | Interpretation limited |
+| I4 Delta applicability | Offset reconstruction is coherent when the delta path is used. | Fall back or treat as non-identifiable |
+| I5 Anchoring validity | Post-normalization behavior is stable in the reference quiet window. | Anchoring invalid |
+| I6 NPH sensitivity | Document the supplied $\alpha$ and assess whether the substantive conclusion holds across $\alpha>1$ (main text §2.7.2). | Dependence of the conclusion on the supplied exponent |
+| I7 Conservative failure rule | Required identification diagnostics are satisfied. | Substantive interpretability not established; flagged outputs may be shown for audit |
+
+When diagnostics indicate non-identifiability, substantive interpretation is withheld; explicitly flagged numerical outputs may be retained for descriptive illustration or audit; this does not invalidate the KCOR estimator itself. In minimal aggregated data, identifiability of $\theta_{0,d}$ from curvature remains conditional on the working model rather than assumption-free: additive or sharply time-varying components can distort curvature, and heterogeneous multiplicative effects across cohorts can perturb depletion paths, with diagnostics intended to surface these failure modes.
+
+### S2.1 Optional NPH model and sensitivity checks
+
+At each supplied exponent, hold the analysis design fixed and apply the same survivor law when fitting quiet-week mortality and inverting observed mortality. Use the same person-bootstrap draws across exponents where possible. Report the exponents examined, conditional intervals, and where the conclusion changes. The Czech example is in §3.4.
+
+## S3. Positive controls
+
+### S3.1 Construction of injected effects
+
+The effect window is a simulation construct used solely for positive-control validation and does not represent a real-world intervention period or biological effect window.
+
+During the effect window, the generator multiplies the treated cohort's weekly hazard among survivors by $r$, relative to what that same cohort's hazard would have been without the injection.
+
+$$
+h_{\mathrm{treated,injected}}(t) = r \, h_{\mathrm{treated,unperturbed}}(t) \quad \text{for } t_1 \le t < t_2,
+$$
+{#eq:pos-control-injection}
+
+with $r>1$ for harm and $0<r<1$ for benefit.
+
+The figure shows the historical positive-control comparison. Main-text Table 9 records the design; the joint-rate replay is archived with the preceding review edition.
+
+![Historical positive-control comparison. Left panels show harm scenario (r=1.2), right panels show benefit scenario (r=0.8). Top row displays cohort hazard curves with effect window shaded. The lower panels show anchored cumulative hazard ratios reproducible directly from the raw counts. Table 9 gives the fitted endpoints.  X-axis units are weeks since enrollment.](figures/fig_pos_control_injected.png){#fig:pos_control_injected}
+
+## S4. Control-test specifications and simulation parameters
+
+### S4.0 Summary tables for control-test and simulation parameters
+
+Table: Summary of control-test and simulation parameters referenced in Sections S4.2–S4.6. Values shown are representative defaults or grids used to probe the revised estimator; exact scripts and run settings are version-controlled in the repository. {#tbl:si_sim_params}
+
+| Section | Item | Parameter | Value | Notes |
+|---|---|---|---|---|
+| S4.2.1 | Synthetic validation | Data source / scripts | Repository simulation scripts | Used for $\theta_0$ recovery and null-behavior checks |
+| S4.2.1 | Synthetic validation | Frailty heterogeneity grid | Prespecified varying grid | Includes weak- and strong-curvature regimes |
+| S4.2.1 | Synthetic validation | Baseline model in estimator | Gompertz with fixed $\gamma$ | Aligns with main-text estimator |
+| S4.2.1 | Historical synthetic illustration | Estimator | Four-parameter log-hazard relaxation fit across full follow-up | Five-class mixture; not current gamma-frailty inversion |
+| S4.2.1 | Synthetic validation | Time horizon | Multi-year follow-up | Sufficient to probe identifiability |
+| S4.2.2 | Empirical negative control | Data source | Czech admin registry data (KCOR_CMR) | Aggregated cohorts |
+| S4.2.2 | Empirical negative control | Construction | Age strata remapped to pseudo-doses | Preserves a pseudo-null by design |
+| S4.3 | Positive control | Effect multiplier | $r=1.2$ harm; $r=0.8$ benefit | Injected after the same preprocessing pipeline |
+| S4.3 | Positive control | Frailty target | Enrollment-time $\theta_{0,d}$ | Estimated separately within each cohort, not fixed in the estimator |
+| S4.4 | Sensitivity analysis | Perturbations | Skip weeks, quiet-window placement, omitted windows, and the supplied wave exponent | Probes robustness of the revised estimator |
+| S4.5 | Adversarial selection geometry | Frailty distribution | Tail-mixture versus mid-quantile sampling | Tests robustness to non-gamma geometry |
+| S4.6 | Joint frailty + effect (historical) | DGP | Nominal 2 million per cohort; 260 weeks; variances 0.3 and 0.8; effect multipliers 0.8, 1.2 | Earlier single-window cumulative-hazard fitter; 13 scenarios |
+
+### S4.1 Reference implementation and default operational settings
+
+Table: Reference implementation and default operational settings. {#tbl:si_defaults}
+
+| Component | Setting | Default value | Notes |
+|---|---|---|---|
+| Cohort construction | Cohort indexing | Enrollment period × YearOfBirth group × Dose; plus all-ages cohort (YearOfBirth = -2) | Implementation detail |
+| Quiet-period selection | Quiet windows | Prespecified ISO-week intervals spanning follow-up | Used jointly after alignment, not one at a time |
+| Early-period stabilization (dynamic HVE) | `SKIP_WEEKS` | 2 | Weeks $t < \mathrm{SKIP\_WEEKS}$ are excluded from accumulation; time is then rebased |
+| Gompertz slope | `\gamma` | Fixed implementation value | Same value used throughout the estimator |
+| Frailty estimation | Fit method | Early rate held fixed while estimating frailty in aligned quiet windows | Estimates $k_d$ from up to four eligible early observations |
+| Anchoring | `NORMALIZATION_WEEKS` | 4 | Reference window for anchored KCOR plots |
+| NPH module | Optional NPH exponent model | Off by default | Analyst-supplied $\alpha$ for designated waves, with sensitivity checks |
+
+### S4.2 Negative controls
+
+Negative controls are used to evaluate the behavior of KCOR under settings where the true effect is known to be null, while allowing substantial heterogeneity in baseline risk and selection-induced depletion. Two complementary classes of negative controls are considered: (i) fully synthetic simulations used to assess both $\theta_0$ recovery and null KCOR behavior, and (ii) empirical registry-based constructions that preserve a pseudo-null by repurposing age strata as pseudo-exposures without selective sampling. Together, these controls assess whether KCOR remains stable in the presence of non-proportional hazards arising from selection rather than treatment.
+
+#### S4.2.1 Synthetic negative controls: gamma-frailty recovery and historical illustration
+
+The historical synthetic negative control (Figure @fig:neg_control_synthetic) illustrates strong depletion curvature under a fixed-frailty null. Its generator (`code/generate_pathological_neg_control_figs.py`) fits separate four-parameter log-hazard relaxation curves over the full follow-up of a five-class frailty mixture and anchors the ratio of the resulting normalized cumulative hazards. It does not fit gamma frailty variance or use the current quiet-window inversion procedure. The separate multiwave recovery example uses expected weekly deaths and fixes the baseline rate at the first observed hazard, which equals the generating rate. It checks recovery of enrollment-time frailty variance and alignment of the quiet windows under those conditions. The historical figure is retained as an illustration of earlier normalization, not as evidence of recovery under the revised estimator. The current-fitter study is in SI S9.
+
+Parameter values and scripts are summarized in Table @tbl:si_sim_params.
+
+In the historical illustration, both cohorts share identical per-frailty-group death probabilities; only the mixture weights differ. This induces different cohort-level curvature under the null.
+
+Figure S2 provides a compact summary of observed week-52 KCOR deviation from one as a function of frailty variance under the same synthetic-null grid used in main-text Table 7.
+
+![Simulated-null summary: observed week-52 KCOR deviation from one as a function of enrollment-time frailty variance $\theta_0$. Deviation is defined as week-52 $\mathrm{KCOR} - 1$ in the synthetic-null grid (no treatment effect), reflecting cumulative deviation under the null rather than instantaneous hazard bias. This figure is a diagnostic summary under the working model, not proof that the model is true. Points show single-run estimates from the grid; no error bars are shown.](figures/fig_si_kcor_bias_vs_theta.png){#fig:si_kcor_bias_vs_theta}
+
+![Historical synthetic negative control under strong depletion curvature and no effect at fixed frailty. Top: cohort hazards for distinct five-class frailty-mixture weights. Bottom: anchored cumulative ratio following separate full-follow-up log-hazard relaxation fits. This earlier normalization is not the current gamma-frailty estimator.](figures/fig_neg_control_synthetic.png){#fig:neg_control_synthetic}
+
+#### S4.2.2 Empirical negative control: age-shift construction
+
+The empirical negative control (main-text Figure 6 and SI Figure S9) repurposes registry cohorts to create a **pseudo-null comparison** while inducing large baseline hazard differences via 10–20 year age shifts. Because these are complete strata within the archived September 2025 extract, before the product restriction used for SI S6, rather than selectively sampled subcohorts, their construction introduces no additional selective subsampling; this does not imply limited subsequent frailty depletion or weak identification. The goal here is to test end-to-end KCOR behavior, not to use the empirical geometry as proof that all confounding has been removed.
+
+Parameter values and scripts are summarized in Table @tbl:si_sim_params.
+
+This construction compares age groups within the same underlying vaccination category (or all categories pooled). Flatness requires proportional underlying depletion-neutralized hazard trajectories, not merely equal treatment status.
+
+The historical synthetic illustration in Section S4.2.1 deliberately varies frailty-mixture weights to induce different curvature; it used an earlier normalization.
+
+### S4.3 Positive control: injected effect
+
+Positive controls are used to verify that KCOR responds appropriately when a true effect is present. Starting from a negative-control simulation with no treatment effect, a known multiplicative hazard shift is injected into one cohort over a prespecified time window. Table 9 checks whether the anchored week-80 endpoint moves in the direction of the injected marginal hazard change.
+
+Parameter values and scripts are summarized in Table @tbl:si_sim_params.
+
+The treatment cohort's weekly hazard among survivors follows its unperturbed curve outside the effect window and is multiplied by $r$ within it. The control cohort follows its own unperturbed curve throughout.
+
+### S4.4 Sensitivity analysis parameters
+
+Sensitivity analyses perturb skip weeks, quiet-window placement and omission of individual quiet windows over prespecified ranges. For the optional NPH module, vary the supplied exponent and refit with other design choices fixed. Report the sensitivity of the substantive KCOR conclusion over the exponents examined.
+
+Parameter values and scripts are summarized in Table @tbl:si_sim_params.
+
+The Czech all-ages sweep uses the current ordinary estimator, the supplied non-overlapping all-ages population and the module-off configuration. The seven quiet-window start offsets (-12 to +12 weeks relative to 2023-01, in four-week steps; end fixed at 2023-52) are crossed with reference lengths of two to eight accumulating weeks. Reporting is one year after each enrollment, rounded to the nearest calendar Monday. All 1,323 point estimates across 27 configured comparisons are available; 15 comparisons have grid values on both sides of one (overall range 0.699-1.603). In the three displayed 2021-24 comparisons, shifting the quiet-window start at a fixed reference changes KCOR by at most 0.011, while changing the reference at a fixed quiet window changes it by up to 0.147. These are point sensitivities, not confidence intervals. Full grids, fit statuses and the reproduction script are in `analysis/sensitivity/`.
+
+The earlier sensitivity grid and its residual-screen status are archived with the joint-rate edition.
+
+### S4.5 Tail-sampling / bimodal selection (adversarial selection geometry)
+
+This adversarial simulation evaluates KCOR under extreme but controlled violations of typical cohort-selection geometry. Two cohorts are constructed to share identical mean frailty while differing sharply in how risk is distributed, using mid-quantile sampling versus a low/high-tail mixture. This historical single-quiet-window experiment stress-tests depletion normalization when frailty heterogeneity is concentrated in the tails rather than smoothly distributed.
+
+- **Mid-sampled cohort**: frailty restricted to central quantiles (e.g., 25th–75th percentile) and renormalized to mean 1.
+- **Tail-sampled cohort**: mixture of low and high tails (e.g., 0–15th and 85th–100th percentiles) with mixture weights chosen to yield mean 1.
+
+Parameter values and scripts are summarized in Table @tbl:si_sim_params.
+
+Both cohorts share the same baseline hazard $h_0(t)$ and have no treatment effect (negative-control version). Positive-control versions are also generated by applying a known hazard multiplier in a prespecified window. The archived results report KCOR drift, fitted parameters, cumulative-hazard fit error and linearity diagnostics under the earlier fitter. They do not provide replicated coverage or parameter-perturbation stability under the current estimator; the matched current-fitter frailty study is in SI S9.
+
+### S4.6 Joint frailty and treatment-effect simulation
+
+This simulation evaluates KCOR under conditions in which **both selection-induced depletion (frailty heterogeneity)** and a **true treatment effect (harm or benefit)** are present simultaneously. The purpose is to assess whether KCOR can (i) correctly identify and neutralize frailty-driven curvature using aligned quiet windows and (ii) detect a true treatment effect outside that period without confounding the two mechanisms.
+
+This joint simulation combines the selection-induced depletion mechanisms examined in Sections S4.2 and S4.5 with the injected-effect framework of Section S4.3.
+
+The archived S7 experiment used the earlier single-window cumulative-hazard fitter, before the current fixed-rate implementation. The generator (`test/sim_grid/code/generate_s7_sim.py`) used 260 weeks, nominal 2 million people per cohort, baseline hazard 0.002/week, frailty variances 0.3 and 0.8, two skipped weeks, and quiet weeks 80--140 (zero-based). It used deterministic expected deaths in a 60-bin gamma quantile approximation (quantiles 0.001--0.999). The historical bin masses sum to 0.998 but the initial opening risk is set to the nominal population, leaving 4,000 people per cohort unaccounted for in the first week. That week is within the two-week skip; any future rerun should use consistent initial risk and mixture mass. The 13 scenarios combine step, ramp and bump shapes, multipliers 0.8 and 1.2, and early (10--25) or late (150--190) effect windows, plus a step-harm overlap variant (70--95). Archived trajectories and fit diagnostics are in `test/sim_grid/out/s7_results.xlsx` and `test/sim_grid/out/s7_diagnostics.csv`; both fits reported numerical success in all 13 scenarios. These are historical diagnostic runs, not coverage or current-fitter recovery results.
+
+#### Design
+
+Two fixed cohorts are generated with identical baseline hazards but differing enrollment-time frailty variance. Individual hazards are multiplicatively scaled by a latent frailty term approximating a gamma distribution with unit mean and cohort-specific variance. A treatment effect is then injected over a prespecified time window outside the quiet window in the main grid, or overlapping it in the additional stress variant.
+
+Formally, individual hazards are generated as
+
+$$
+h_i(t) = z_i \cdot h_0(t) \cdot r(t).
+$$
+{#eq:si_individual_hazard_with_effect}
+
+where $z_i$ is individual frailty, $h_0(t)$ is a shared baseline hazard, and $r(t)$ is a time-localized multiplicative treatment effect applied to one cohort only.
+
+## S5. Additional figures and diagnostics
+
+This section provides diagnostic outputs and evaluation criteria for the simulations and control-test specifications defined in Section S4.
+
+### S5.1 Fit diagnostics
+
+For each cohort $d$, the revised fit produces diagnostic outputs including:
+
+- **RMSE in hazard space**: Root mean squared error between observed and model-predicted hazards over the pooled quiet-window fit set.
+- **Fitted parameters**: baseline scale parameter and cohort-specific enrollment-time frailty variance $\theta_{0,d}$.
+- **Number of fit points**: pooled observations across quiet windows.
+- **Offset diagnostics**: number, sign, and stability of reconstructed $\delta_i$ terms when the delta path is used. Report final-fit rather than initialization offsets. With a nonlinear survivor law, the raw gap discrepancy is in observed cumulative-hazard units and the applied increment is in baseline-exposure units.
+
+For real-data Monte Carlo intervals, the resampling unit is one eligible person at enrollment. Each draw retains the complete record and contributes to the counts for its original cohort and follow-up weeks. Ordinary intervals condition on the observed birth-year and dose enrollment sizes; the overlapping age-shift control instead resamples the pooled disjoint components before rebuilding the overlapping groups (main text §2.9.1).
+
+Example diagnostic output from the reference implementation:
+
+```
+KCOR_FIT,EnrollmentDate=2021_24,YoB=1950,Dose=0,
+  k_hat=4.29e-03,theta0_hat=8.02e-01,
+  RMSE_h=3.37e-03,n_obs=97,delta_count=3,success=1
+```
+
+### S5.2 Residual analysis
+
+Fit residuals should be examined in hazard space. The integrated weekly prediction is defined in main-text §2.5. Define residuals:
+
+$$
+r_{d}(t)=h_d^{\mathrm{adj}}(t)-q_d(t;\hat{k}_d,\hat{\theta}_{0,d},\Delta_d(t)).
+$$
+
+- **Systematic patterns**: Residuals should be approximately random around zero. Systematic structure suggests model inadequacy.
+- **Outliers**: Individual weeks with large residuals may indicate data quality issues or external shocks.
+- **Autocorrelation**: Strong autocorrelation in residuals suggests the model is missing time-varying structure.
+
+### S5.3 Parameter stability checks
+
+Robustness of fitted parameters is assessed by:
+
+- **Quiet-window perturbation**: Shift the quiet-window start/end by ±4 weeks and re-fit. Stable parameters should vary modestly and preserve the same qualitative interpretation.
+- **Window omission**: Drop one quiet window at a time and verify that $\hat{\theta}_{0,d}$ and KCOR remain coherent.
+- **Skip-weeks sensitivity**: Vary `SKIP_WEEKS` and verify KCOR trajectories remain qualitatively similar.
+- **Gompertz sensitivity**: Check whether modest perturbations of $\gamma$ materially alter interpretation.
+- **Optional NPH sensitivity.** Compare the same KCOR contrast at the proportional reference and across candidate exponents above one. Report how the conclusion and its uncertainty change.
+
+### S5.4 Quiet-window perturbation scan (empirical Czech data)
+
+The scan and its residual-screen results in the preceding review edition used the joint-rate estimator. The scan design remains available for a fixed-rate replay.
+
+### S5.5 Quiet-window overlay plots
+
+Overlaying prespecified quiet windows on hazard and cumulative-hazard time series plots provides a visual diagnostic of window placement relative to mortality dynamics. The fit windows should:
+
+- Avoid major epidemic waves or external mortality shocks
+- Contain sufficient event counts for stable estimation
+- Be interpretable after rebasing and, when relevant, after offset alignment
+
+Visual inspection of quiet-window placement relative to mortality dynamics remains an essential diagnostic step, but it should be interpreted jointly with the formal multi-window and offset diagnostics described above.
+
+### S5.6 Robustness to age stratification
+
+![Empirical negative control with a 20-year age shift, births 1950–1959 versus 1930–1939, all vaccination statuses pooled, enrolled in ISO week 2021-W24. KCOR uses the fixed-rate estimator and the end of the fourth accumulating week as its reference. Shading gives pointwise 95% intervals from 999 matched person-bootstrap draws. The gray band marks provisional follow-up from 2024-W26. The point residual screen flagged 1930–1939. At least one contributing fit triggered the screen in 985 of 999 draws.](figures/fig3_neg_control_20yr_age_diff.png){#fig:neg_control_20yr}
+
+The Czech 2022-W26 birth-band curves are in §S6.1.3.
+
+## S6. Extended Czech empirical application
+
+### S6.1 Empirical application with diagnostic validation: Czech Republic national registry mortality data
+
+The Czech example illustrates numerical fits and diagnostic outcomes; it does not establish that all pre-specified identification criteria were satisfied. Substantive implications follow only if the identification assumptions hold. Throughout this subsection, observed divergences are interpreted strictly as properties of the estimator under real-world selection, not as intervention effects.
+
+The purpose of this worked example is to illustrate anchored KCOR. Unless otherwise noted, KCOR curves in the Czech analyses are shown anchored at $t_0 = 4$ weeks for interpretability.
+
+#### S6.1.1 Illustrative empirical context: COVID-19 mortality data
+
+The COVID-19 vaccination period provides a natural empirical regime characterized by strong selection heterogeneity and non-proportional hazards, making it a useful illustration for the KCOR framework. During this period, vaccine uptake was voluntary, rapidly time-varying, and correlated with baseline health status, creating clear examples of selection-induced non-proportional hazards. The Czech Republic national mortality registry data exemplify this regime: voluntary uptake led to asymmetric selection at enrollment and to visibly different cohort hazard geometry over follow-up. Under the revised estimator, those differences are summarized through fitted $\theta_{0,d}$ values, aligned quiet-window behavior, depletion-normalized cumulative trajectories, and, when invoked, optional NPH diagnostics for the shared amplification exponent $\alpha$. The Czech application remains illustrative rather than validating; any NPH output should be interpreted as descriptive and model-calibrated rather than as direct biological evidence. While these examples illustrate KCOR's application, the method is general and applies to any retrospective cohort comparison where selection induces differential depletion dynamics.
+
+**Czech population eligibility for the S6 application.** Unlike the archived age-shift controls and Table 8, this application uses the current product-restricted CMR extract. The converter (`code/KCOR_CMR.py`) restricts recorded birth-band starts to 1920 through 2005, retaining unknown birth years, and excludes records with a product code other than Pfizer-BioNTech or Moderna among the first four doses, across the available vaccination history. The pooled S6 comparisons use only records with known birth years for fitting, hazard accumulation and resampling. In the 2021-24 enrollment, this excludes 1,587,166 dose-0 records and no dose-2 records. The excluded records had no recorded vaccination date and their true dose status could not be verified. The rule includes post-enrollment products; at enrollment 2021-24, 363,033 otherwise eligible individuals had a disqualifying product in the enrollment week or later and none before enrollment. Of these, 354,604 had no earlier recorded dose among the first four. These counts quantify the potential for retrospective survivor selection, not its effect on KCOR. In the archived joint-rate sensitivity analysis, applying the same product restriction using only doses recorded before the enrollment week changed pooled anchored KCOR from 1.103 to 1.088. The paired change was −0.015 (95% bootstrap interval −0.020 to −0.010, 399 paired draws).
+
+#### S6.1.2 Descriptive frailty-normalization behavior in the Czech application
+
+For the 2021-W24 enrollment, Table @tbl:si_kcor_fixed_rate reports the end-of-follow-up dose-2 versus dose-0 comparison. Each 95% percentile interval uses 999 person-bootstrap refits. The same four accumulating weeks supply the early rate estimate and the comparison reference. At ages 60–69, the normalized dose-2/dose-0 cumulative hazard ratio was 0.299 at reference and 0.375 at the endpoint, giving anchored KCOR 1.256 [1.070, 1.500]. The weekly residual screen and signed-gap diagnostic qualify the estimates.
+
+Table: Anchored KCOR (dose 2 versus dose 0) through 2024-W16 for Czech cohorts enrolled in 2021-W24. The residual screen counts draws with a flag in either cohort. The signed-gap check was unassessed for the listed doses because some draw-level gap offsets were unavailable. {#tbl:si_kcor_fixed_rate}
+
+| Age in 2024 | KCOR [95% interval] | Point residual flag (dose) | Draws flagged | Gap check unassessed (dose) |
+|---|---:|---|---:|---|
+| 40–49 | 1.279 [0.982, 2.471] | None | 818/999 | 0, 2 |
+| 50–59 | 1.202 [0.935, 1.750] | None | 836/999 | 2 |
+| 60–69 | 1.256 [1.070, 1.500] | None | 941/999 | None |
+| 70–79 | 1.260 [1.156, 1.379] | 2 | 999/999 | None |
+| 80–89 | 1.132 [1.065, 1.206] | 0, 2 | 999/999 | None |
+| 90–99 | 1.023 [0.951, 1.106] | 2 | 999/999 | None |
+| All ages with known birth year | 1.074 [1.033, 1.116] | 0, 2 | 999/999 | None |
+
+Dose-2 point variance estimates were at the nonnegative boundary to numerical precision. Its bootstrap upper limits were 120.92 for ages 40–49 and 11.14 for ages 50–59. The estimates and intervals describe a fit under the fixed-rate working model. The pooled row fits a separate cohort of known birth years.
+
+Table: Ratio of observed cumulative mortality hazards for dose 0 versus dose 2, Czech cohorts enrolled in 2021-24 (age in calendar year 2024). The pooled row uses records with known birth years. {#tbl:si_raw_hazards}
+
+| Age band (years) | Dose 0 cumulative hazard | Dose 2 cumulative hazard | Ratio |
+|---|---:|---:|---:|
+| 40–49 | 0.005259 | 0.004117 | 1.2776 |
+| 50–59 | 0.014968 | 0.009582 | 1.5621 |
+| 60–69 | 0.045467 | 0.023134 | 1.9654 |
+| 70–79 | 0.123042 | 0.057663 | 2.1338 |
+| 80–89 | 0.306825 | 0.167247 | 1.8346 |
+| 90–99 | 0.774155 | 0.516352 | 1.4993 |
+| All ages with known birth year | 0.023158 | 0.073304 | 0.3159 |
+
+The cumulative hazards sum the weekly negative log survival probabilities after the two-week stabilization skip (2021-26 through 2024-16 inclusive), before frailty normalization. The age bands use the supplied five-year birth groups combined into ten-year bands. Source: `data/Czech/KCOR_CMR.xlsx`, sheet `2021_24`; replay and results in `analysis/s6/`. The raw contrasts are descriptive.
+
+#### S6.1.3 Illustrative application to national registry mortality data
+
+The 2022-W26 example uses the same fixed-rate estimator. Figures @fig:si_allages, @fig:si_yob1930, @fig:si_yob1940 and @fig:si_yob1950 compare dose 2 and dose 3 with dose 0. The lines show anchored KCOR and shading gives pointwise 95% intervals from 999 person-bootstrap draws. The figures end at 2024-W34 and mark follow-up from 2024-W26 as provisional. The signed-gap diagnostic was not assessed for these curves. The residual diagnostics are available with the replays.
+
+![All ages with known birth year. Dose 2 and dose 3 versus dose 0, Czech enrollment 2022-W26.](figures/kcor_realdata_allages_enroll2022w26_eval2023.png){#fig:si_allages}
+
+![Birth years 1930–1934. Dose 2 and dose 3 versus dose 0, Czech enrollment 2022-W26.](figures/supplement/kcor_realdata_yob1930_enroll2022w26_eval2023.png){#fig:si_yob1930}
+
+![Birth years 1940–1944. Dose 2 and dose 3 versus dose 0, Czech enrollment 2022-W26.](figures/supplement/kcor_realdata_yob1940_enroll2022w26_eval2023.png){#fig:si_yob1940}
+
+![Birth years 1950–1954. Dose 2 and dose 3 versus dose 0, Czech enrollment 2022-W26.](figures/supplement/kcor_realdata_yob1950_enroll2022w26_eval2023.png){#fig:si_yob1950}
+
+## S7. Computational environment and runtime notes
+
+**Environment.** Python 3.11; key dependencies include numpy, scipy, pandas, and lifelines (for Cox-model comparisons), with plotting via matplotlib.
+
+**Compute requirements.** The full simulation grid reproduces in approximately 1 hour 26 minutes on a 20-core CPU with 128 GB RAM; smaller subsets reproduce in minutes.
+
+**Reproduction.** Running `make paper` renders the manuscript from the Markdown sources and linked figures. The Table 8 and S6 replays use the fixed-rate estimator and are recorded in `analysis/fixed_rate_replays/README.md`. The earlier sensitivity grids, Table 9 numerical results and other validation files are archived with the m200 estimator.
+
+
+
+## S8. Fitter validation
+
+In the revised no-wave benchmark, the experimental two-stage procedure estimated frailty variance from the 21 remaining weeks of the first quiet window and all 18 weeks of the second. It then used the fitted variance to calibrate the initial baseline rate from the four reserved weeks. Across 100 matched datasets with 199 person-bootstrap draws per dataset, 98 of 100 nominal 95% KCOR intervals covered the generating target of 1 (exact 95% interval for coverage, 93.0% to 99.8%). For the cohort with generating variance 0.5, the mean fitted variance was 0.548 [0.495, 0.601], with a 95% Monte Carlo interval for the mean.
+
+The historical early fixed-rate fitter covered 1 in 78 of those 100 datasets. The two-stage result is an experimental comparison. The primary estimator uses the early fixed-rate procedure described in §2.4.
+
+## S9. Matched frailty-misspecification validation
+
+The benchmark draws and reported statistics from the former joint-rate estimator are archived with its specification.
+
+## S10. Table 8 contributing-fit diagnostics
+
+All six point comparisons and all 999 bootstrap draws per comparison had at least one contributing fit that triggered the weekly residual screen. All 2022-W06 comparisons had a contributing gap clamp in every draw. No 2021-W24 comparison had a contributing clamp. None of the 54 signed-gap intervals lay wholly below zero.

@@ -1,0 +1,257 @@
+diff --git a/code/bootstrap_reporting.py b/code/bootstrap_reporting.py
+--- a/code/bootstrap_reporting.py
++++ b/code/bootstrap_reporting.py
+@@ -177,6 +177,7 @@
+         result.append(("flag" in v, not v or "unavailable" in v))
+     frame["residual_screen_flag"]=[x[0] for x in result]
+     frame["residual_screen_unavailable"]=[x[1] for x in result]
++    return states
+ 
+ 
+ def flagged(frame,unanchored=False):
+diff --git a/code/KCOR.py b/code/KCOR.py
+--- a/code/KCOR.py
++++ b/code/KCOR.py
+@@ -5986,7 +5986,7 @@
+         "K_raw_o","KCOR_o","CMRR"
+     ])
+ 
+-def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_values, quiet_start_offsets, fit_warnings=None):
++def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_values, quiet_start_offsets, fit_warnings=None, cell_details=None):
+     """
+     Create Excel workbook with grid tables for sensitivity analysis.
+     Each sheet represents one cohort+dose-pair, with baseline weeks as rows and quiet-start offsets as columns.
+@@ -6050,6 +6050,13 @@
+                                     column = ws.column_dimensions[get_column_letter(c)]
+                                     column.width = max(column.width, len(warning) + 28)
+                     dual_print(f"[SA] Wrote grid for {cohort}, dose {dose_num} vs {dose_den} to sheet '{sheet_name}'")
++            if cell_details is not None:
++                cell_details.to_excel(writer, index=False, sheet_name="Cell details")
++                ws = writer.sheets["Cell details"]
++                ws.freeze_panes = "A2"
++                ws.auto_filter.ref = ws.dimensions
++                for column in ws[1]:
++                    ws.column_dimensions[column.column_letter].width = max(16, len(column.value) + 3)
+ 
+         dual_print(f"[SA] Wrote sensitivity analysis grids to {sa_path}")
+     except Exception as e:
+@@ -6380,6 +6387,7 @@
+                         with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                             rows=process_workbook(src_path,os.path.join(temp,"ordinary.xlsx"),
+                                 "ordinary.log",bootstrap_frames={sh:raw},return_rows=True, sensitivity_all_ages_only=True)
++                    residual_states = rows.attrs["sensitivity_residual_states"]
+                     rows=rows[rows.YearOfBirth.eq(-2)].copy()
+                     for num,den in get_dose_pairs(sh):
+                         pair=rows[rows.Dose_num.eq(num)&rows.Dose_den.eq(den)]
+@@ -6409,11 +6417,14 @@
+                                 report_date=str(report_date.date()),reference_date=str(pd.Timestamp(date).date()),
+                                 kcor=value,status=status,
+                                 fit_warning=fit_warnings.get(key, ""),
++                                residual_screen_num=residual_states.get((sh, -2, num), "unavailable"),
++                                residual_screen_den=residual_states.get((sh, -2, den), "unavailable"),
+                                 fit_num=endpoint.theta0_status_num.iloc[0] if len(endpoint)==1 else "",
+                                 fit_den=endpoint.theta0_status_den.iloc[0] if len(endpoint)==1 else ""))
+                     dual_print(f"[SA] {sh} offset {off}: ordinary fit complete")
+-            create_sa_grid_output(results,out_path,dual_print,baseline_weeks_values,quiet_start_offsets,fit_warnings)
+-            pd.DataFrame(details).to_csv(os.path.join(output_dir,"KCOR_SA_cells.csv"),index=False)
++            cell_details = pd.DataFrame(details)
++            create_sa_grid_output(results,out_path,dual_print,baseline_weeks_values,quiet_start_offsets,fit_warnings,cell_details)
++            cell_details.to_csv(os.path.join(output_dir,"KCOR_SA_cells.csv"),index=False)
+         finally:
+             ENROLLMENT_DATES=original_dates
+             OVERRIDE_YOBS=original_yobs
+@@ -8366,7 +8377,9 @@
+             for key, params in kcor6_params_map.items() if len(key) == 3}
+         combined.attrs["gap_seed_status"] = {key: params.get("gap_seed_status") for key,params in kcor6_params_map.items() if len(key)==3}
+         from bootstrap_reporting import annotate_residual_screen
+-        annotate_residual_screen(combined, kcor6_params_map)
++        residual_states = annotate_residual_screen(combined, kcor6_params_map)
++        if sensitivity_all_ages_only:
++            combined.attrs["sensitivity_residual_states"] = residual_states
+         combined.attrs["wave_deficit_diagnostics"] = [
+             dict(EnrollmentDate=key[0], YearOfBirth=key[1], Dose=key[2], **params["wave_deficit_report"])
+             for key,params in kcor6_params_map.items() if len(key)==3 and "wave_deficit_report" in params]
+diff --git a/code/generate_sensitivity_figure.py b/code/generate_sensitivity_figure.py
+--- a/code/generate_sensitivity_figure.py
++++ b/code/generate_sensitivity_figure.py
+@@ -31,6 +31,8 @@
+     - Columns: quiet-start offsets (weeks from 2023-01)
+     """
+     xls = pd.ExcelFile(xlsx_path)
++    details = (pd.read_excel(xls, sheet_name="Cell details", dtype={"enrollment": str})
++               if "Cell details" in xls.sheet_names else None)
+     
+     results = {}
+     
+@@ -52,6 +54,19 @@
+             continue
+         
+         df = pd.read_excel(xls, sheet_name=sheet_name, index_col=0)
++        screen_note = "Weekly residual screen unavailable"
++        if details is not None:
++            arm_columns = ["residual_screen_num", "residual_screen_den"]
++            pair = details.loc[details.enrollment.eq(cohort) & details.dose_num.eq(dose_num)
++                               & details.dose_den.eq(dose_den)]
++            windows = pair[["quiet_start_offset", *arm_columns]].drop_duplicates()
++            windows = windows.set_index("quiet_start_offset").reindex(
++                [int(col.removeprefix("offset_").removesuffix("w")) for col in df.columns])
++            flagged_windows = windows.eq("flag").any(axis=1)
++            unscreened = ~windows.isin(["flag", "clear"]).all(axis=1) & ~flagged_windows
++            screen_note = f"Weekly residual screen flagged {flagged_windows.sum()}/{len(windows)} windows"
++            if unscreened.any():
++                screen_note += f" ({unscreened.sum()} unassessed)"
+         
+         # Store the grid
+         key = f"{cohort}: Dose {dose_num} vs {dose_den}"
+@@ -61,8 +76,10 @@
+             'dose_num': dose_num,
+             'dose_den': dose_den,
+             'sheet_name': sheet_name,
++            'screen_note': screen_note,
+         }
+     
++    xls.close()
+     return results
+ 
+ 
+@@ -136,7 +153,7 @@
+             cbar_kws={'label': 'KCOR(t) value', 'shrink': 0.8} if cbar else None,
+         )
+         
+-        ax.set_title(key, fontsize=12, fontweight='bold')
++        ax.set_title(f"{key}\n{data.get('screen_note', 'Weekly residual screen unavailable')}", fontsize=11)
+         ax.set_xlabel('Quiet-window start offset (weeks)', fontsize=12)
+         ax.set_ylabel('Reference weeks', fontsize=12)
+         ax.tick_params(labelsize=10)
+diff --git a/analysis/sensitivity/replay.py b/analysis/sensitivity/replay.py
+--- a/analysis/sensitivity/replay.py
++++ b/analysis/sensitivity/replay.py
+@@ -14,6 +14,51 @@
+     (HERE/'summary.json').write_text(json.dumps(result,indent=2),encoding='utf8')
+     pd.DataFrame(rows).to_csv(HERE/'ranges.csv',index=False)
+     return result
++
++def verify_grid():
++    """Compare every plotted grid to the per-cell export and record its exact inputs."""
++    sys.path.insert(0, str(ROOT / "code"))
++    from generate_sensitivity_figure import read_sensitivity_output
++
++    output = HERE / "current"
++    book = output / "KCOR_SA.xlsx"
++    cells = pd.read_csv(output / "KCOR_SA_cells.csv")
++    details = pd.read_excel(book, sheet_name="Cell details")
++    pd.testing.assert_frame_equal(cells, details, check_dtype=False, rtol=1e-13, atol=1e-14)
++    panels = read_sensitivity_output(book)
++    arm_fields = ["residual_screen_num", "residual_screen_den"]
++    by_window = ["enrollment", "dose_num", "dose_den", "quiet_start_offset"]
++    windows = cells[by_window + arm_fields].drop_duplicates()
++    assert not windows.duplicated(by_window).any()
++    assert windows[arm_fields].isin(["clear", "flag", "unavailable"]).all().all()
++    verified = 0
++    for panel in panels.values():
++        pair = cells.loc[cells.enrollment.eq(panel["cohort"])
++                         & cells.dose_num.eq(panel["dose_num"]) & cells.dose_den.eq(panel["dose_den"])]
++        expected = pair.pivot(index="reference_weeks", columns="quiet_start_offset", values="kcor")
++        expected.columns = [f"offset_{offset}w" for offset in expected.columns]
++        grid = panel["df"]
++        assert set(grid.columns) == set(expected.columns) and set(grid.index) == set(expected.index)
++        np.testing.assert_allclose(grid, expected.loc[grid.index, grid.columns],
++                                   rtol=1e-13, atol=1e-14, equal_nan=True)
++        verified += grid.size
++    assert verified == len(cells)
++
++    files = ["code/KCOR.py", "code/kcor_survivor.py", "code/bootstrap_reporting.py",
++             "code/generate_sensitivity_figure.py", "data/Czech/Czech.yaml", "data/Czech/KCOR_CMR.xlsx",
++             "analysis/sensitivity/replay.py", "analysis/sensitivity/current/KCOR_SA_cells.csv",
++             "analysis/sensitivity/current/KCOR_SA.xlsx", "documentation/preprint/figures/fig_sensitivity_overview.png"]
++    hashes = {}
++    for path in files:
++        with (ROOT / path).open("rb") as stream:
++            hashes[path] = hashlib.file_digest(stream, "sha256").hexdigest()
++    report = dict(cells_verified=verified, pair_windows=len(windows),
++                  pair_windows_flagged=int(windows[arm_fields].eq("flag").any(axis=1).sum()),
++                  arm_screen_counts=windows.groupby(arm_fields).size().rename("pair_windows").reset_index().to_dict("records"),
++                  figure_enrollment="2021_24", sha256=hashes)
++    (output / "provenance.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
++    return report
++
+ def main():
+     env=os.environ.copy()
+     for k in ('SA_COHORTS','SA_DOSE_PAIRS','SA_YOB','SA_BASELINE_WEEKS','SA_QUIET_START_OFFSETS'):env.pop(k,None)
+@@ -23,4 +68,5 @@
+     result=summarize()
+     assert result['comparisons']==27 and result['total_cells']==27*49
+     subprocess.run([sys.executable,str(ROOT/'code/generate_sensitivity_figure.py'),'--input',str(output/'KCOR_SA.xlsx'),'--output',str(ROOT/'documentation/preprint/figures/fig_sensitivity_overview.png'),'--cohort','2021_24','--style','heatmap'],cwd=ROOT,check=True)
++    verify_grid()
+ if __name__=='__main__': main()
+diff --git a/test/test_round23_sensitivity_screen.py b/test/test_round23_sensitivity_screen.py
+new file mode 100644
+--- /dev/null
++++ b/test/test_round23_sensitivity_screen.py
+@@ -0,0 +1,40 @@
++"""Verify which dose triggered the residual screen through the workbook and figure."""
++from pathlib import Path
++import tempfile
++
++import pandas as pd
++from test_sensitivity_ordinary import SHEET, fixture, run
++from generate_sensitivity_figure import read_sensitivity_output
++
++
++def test_sensitivity_screen():
++    with tempfile.TemporaryDirectory() as temp:
++        directory = Path(temp)
++        source = directory / "input.xlsx"
++        book = directory / "KCOR_SA.xlsx"
++        for dose in (0, 1):
++            frame = fixture()
++            arm = frame.Dose.eq(dose) & frame.YearOfBirth.eq(1940)
++            shock = pd.Timestamp("2023-05-01")
++            frame.loc[arm & frame.DateDied.eq(shock), "Dead"] += 250
++            frame.loc[arm & frame.DateDied.gt(shock), "Alive"] -= 250
++            frame.to_excel(source, sheet_name=SHEET, index=False)
++            run(source, directory, "identified_only", True)
++            rows = pd.read_csv(directory / "KCOR_SA_cells.csv")
++            assert rows.status.eq("ok").all()
++            assert rows.residual_screen_num.eq("flag" if dose else "clear").all()
++            assert rows.residual_screen_den.eq("clear" if dose else "flag").all()
++            pd.testing.assert_frame_equal(rows, pd.read_excel(book, sheet_name="Cell details"))
++            panel, = read_sensitivity_output(book).values()
++            assert panel["screen_note"] == "Weekly residual screen flagged 1/1 windows"
++            assert len(panel["df"]) == len(rows) == 3
++
++        old = directory / "legacy.xlsx"
++        panel["df"].to_excel(old, sheet_name=panel["sheet_name"])
++        old_panel, = read_sensitivity_output(old).values()
++        assert old_panel["screen_note"] == "Weekly residual screen unavailable"
++
++
++if __name__ == "__main__":
++    test_sensitivity_screen()
++    print("Dose-specific Excel, CSV, heatmap, and historical workbook checks passed.")
+diff --git a/documentation/preprint/supplement.md b/documentation/preprint/supplement.md
+--- a/documentation/preprint/supplement.md
++++ b/documentation/preprint/supplement.md
+@@ -221,7 +221,7 @@
+ 
+ The Czech all-ages sweep uses the current ordinary estimator, the supplied non-overlapping all-ages population and the module-off configuration. The seven quiet-window start offsets (-12 to +12 weeks relative to 2023-01, in four-week steps; end fixed at 2023-52) are crossed with reference lengths of two to eight accumulating weeks. Reporting is one year after each enrollment, rounded to the nearest calendar Monday. All 1,323 point estimates across 27 configured comparisons are available; 15 comparisons have grid values on both sides of one (overall range 0.699-1.603). In the three displayed 2021-24 comparisons, shifting the quiet-window start at a fixed reference changes KCOR by at most 0.011, while changing the reference at a fixed quiet window changes it by up to 0.147. These are point sensitivities, not confidence intervals. Full grids, fit statuses and the reproduction script are in `analysis/sensitivity/`.
+ 
+-![Anchored KCOR point sensitivity for the three Czech 2021-24 all-ages dose comparisons on June 13, 2022, using the current ordinary estimator. Rows vary reference length and columns vary the quiet-window start offset. All panels use a shared color scale centered at one. The display is a subset of the full 27-comparison sweep; the cells are point estimates, not uncertainty intervals.](figures/fig_sensitivity_overview.png){#fig:sensitivity_overview}
++![Anchored KCOR point sensitivity for the three Czech 2021-24 all-ages dose comparisons on June 13, 2022, using the current ordinary estimator. Rows vary reference length and columns vary the quiet-window start offset. All panels use a shared color scale centered at one. The display is a subset of the full 27-comparison sweep; the cells are point estimates, not uncertainty intervals. The exploratory weekly residual screen flagged at least one dose group for each of the 189 dose-pair and quiet-window combinations in the full sweep.](figures/fig_sensitivity_overview.png){#fig:sensitivity_overview}
+ 
+ ### S4.5 Tail-sampling / bimodal selection (adversarial selection geometry)
+ 
+diff --git a/documentation/preprint/paper.tex b/documentation/preprint/paper.tex
+--- a/documentation/preprint/paper.tex
++++ b/documentation/preprint/paper.tex
+@@ -2255,8 +2255,8 @@
+ 
+ \begin{figure}
+ \centering
+-\pandocbounded{\includegraphics[keepaspectratio,alt={Anchored KCOR point sensitivity for the three Czech 2021-24 all-ages dose comparisons on June 13, 2022, using the current ordinary estimator. Rows vary reference length and columns vary the quiet-window start offset. All panels use a shared color scale centered at one. The display is a subset of the full 27-comparison sweep; the cells are point estimates, not uncertainty intervals.}]{figures/fig_sensitivity_overview.png}}
+-\caption{Anchored KCOR point sensitivity for the three Czech 2021-24 all-ages dose comparisons on June 13, 2022, using the current ordinary estimator. Rows vary reference length and columns vary the quiet-window start offset. All panels use a shared color scale centered at one. The display is a subset of the full 27-comparison sweep; the cells are point estimates, not uncertainty intervals.}\label{fig:sensitivity_overview}
++\pandocbounded{\includegraphics[keepaspectratio,alt={Anchored KCOR point sensitivity for the three Czech 2021-24 all-ages dose comparisons on June 13, 2022, using the current ordinary estimator. Rows vary reference length and columns vary the quiet-window start offset. All panels use a shared color scale centered at one. The display is a subset of the full 27-comparison sweep; the cells are point estimates, not uncertainty intervals. The exploratory weekly residual screen flagged at least one dose group for each of the 189 dose-pair and quiet-window combinations in the full sweep.}]{figures/fig_sensitivity_overview.png}}
++\caption{Anchored KCOR point sensitivity for the three Czech 2021-24 all-ages dose comparisons on June 13, 2022, using the current ordinary estimator. Rows vary reference length and columns vary the quiet-window start offset. All panels use a shared color scale centered at one. The display is a subset of the full 27-comparison sweep; the cells are point estimates, not uncertainty intervals. The exploratory weekly residual screen flagged at least one dose group for each of the 189 dose-pair and quiet-window combinations in the full sweep.}\label{fig:sensitivity_overview}
+ \end{figure}
+ 
+ \subsubsection{S4.5 Tail-sampling / bimodal selection (adversarial selection geometry)}\label{s4.5-tail-sampling-bimodal-selection-adversarial-selection-geometry}
