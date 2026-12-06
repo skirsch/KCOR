@@ -1,0 +1,25 @@
+{
+  "old_cap": 25,
+  "new_cap": 50,
+  "archived_fit_counts": {
+    "table8": 18000,
+    "table8-gaps": 18000,
+    "age-shift": 3000,
+    "s6-endpoint": 14000,
+    "s6-trajectories": 12000
+  },
+  "table8_gaps_note": "Table 8 and its independent gap diagnostic replay use the same histories.",
+  "verified_reason": "A larger cap adds iterations only to fits that exhausted the original budget. No archived fit tested here used an iteration-limit fallback.",
+  "sha256": {
+    "table8/identified_only-draws.npz": "2ba07c6eab28b4ac3c1864e59eeeb987f6a5d444e7a8bfc12980d8bf97c0c08c",
+    "table8-gaps/identified_only-draws.npz": "0ae6b9d5a0c50e44621d7ec7bb647f68d8bfc79e741c69846f6f7b0d176ba469",
+    "age-shift/diagnostics.json": "b55081ef9e07b359fea3a0d167cf6866e83663ab3abb76b86530beb98f759549",
+    "s6/s6-all-window-draws.csv": "46726b94acfbfb3ed94711584b9474bec95345458a9a849c8c192fd24c9b834f",
+    "s6/s6-all-window.json": "2d7953489809c13ebdf8c66318450c33f3e655ca2dcb133ac232b03f40264670",
+    "s6-figures/diagnostics-1930.csv": "072b6e07dc0f67418b33375a5fa2a17742c44840545e10cba3c28ae190de9f1a",
+    "s6-figures/diagnostics-1940.csv": "ae14538bd23c4780e620183dd16f6b9dbba57a094fb719c49a1f4384d6655bb8",
+    "s6-figures/diagnostics-1950.csv": "415dd052ddea871c70189bef40f1a04a31a58c3b098953e847f492b0e4f67cab",
+    "s6-figures/diagnostics--2.csv": "2084b00b4c13c349eaf507d7669ce83de970d781921c0b18832f1b1d237ee193",
+    "s6-figures/summary.json": "1e14346a8edb26d47bb1aabb36fd2f866fdcfd50da4ed391353383d4b109db92"
+  }
+}

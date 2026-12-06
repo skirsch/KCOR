@@ -1,26 +1,18 @@
 # KCOR revision — findings for the lead author
 
-> **Current decision.** m201 restores the early fixed-rate fitter. Findings and decisions from the joint-rate edition below are historical. See the [rollback record](<iterative review/candidates/m201/README.md>) for the implementation and completed replays.
+> **Current candidate.** m206 calibrates the opening rate for each trial variance through an exact four-week survival equation. The rest of the quiet weeks determine which variance fits best. See [m206 candidate](<iterative review/candidates/m206/README.md>) and [Review findings](<iterative review/candidates/m206/review-findings.md>). The comparison below preserves why earlier fitters were tried.
 
 **2 December 2026 | Lead-author review**
 
-## Current m201 results
+## Current m206 results
 
-| Check | Current m201 result |
+| Check | Result |
 |---|---|
-| Table 8 | All six intervals include 1. Every comparison has a contributing residual flag. [Replay](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>) |
-| Czech S6 | W24 pooled dose 2 versus dose 0 is 1.074 [1.033, 1.116] through 2024-W16. [Replay](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>) |
-| January reference comparison | W24 births 1950–1959 give 1.369 [1.201, 1.560] with the four-week reference and 1.355 [1.191, 1.543] with the fixed fitted-rate ratio. [Sweep](analysis/czech-fitted-reference/january-fixed-rate/README.md) |
-| Corrected quiet slope | W24 pooled dose 0 gives 10.6% per year [9.0%, 12.1%]. The W47 plot illustrates calibration during winter weeks outside the quiet windows. [Slope check](analysis/czech-quiet-baseline/README.md) |
-| No-wave coverage | The historical fixed-rate check covered 1 in 78/100 datasets. The separate four-week-reservation trial covered 1 in 98/100. [Coverage evidence](<iterative review/candidates/m201/README.md>) |
-
-The following sections document the earlier findings and proposed corrections.
-
-For a short, plain-language introduction, see the [simplified briefing](PR-BRIEFING.md).
-
-The independent review and subsequent investigations exposed several apparently separate problems in KCOR: unstable frailty fits, very wide uncertainty intervals, a biased synthetic null, and approximation errors in wave correction. Much of the work traced these symptoms back to a smaller number of common causes. The findings below distinguish mathematical or software mistakes from inherent statistical limitations, and distinguish implemented corrections from proposed changes to the method.
-
-The objective remains the same: compare cumulative mortality hazards after accounting for frailty selection. The investigations preserve the documented experiment intent and do not use agreement with a desired result as a selection rule.
+| Table 8 | All six intervals include 1. Every comparison has a contributing residual flag. [Czech replays](<iterative review/candidates/m206/overlay/analysis/early_calibrated_replays/README.md>) |
+| Czech S6 | Pooled W24 dose 2 versus dose 0 through 2024-W16 is 1.066 [1.025, 1.108]. [Czech replays](<iterative review/candidates/m206/overlay/analysis/early_calibrated_replays/README.md>) |
+| S8 coverage | 96/100 nominal 95% intervals covered the known null. The smaller trial covered 104/120 unanchored and 109/120 anchored. [Coverage validation](<iterative review/candidates/m206/overlay/analysis/current_validation/README.md>) |
+| Joel’s test | Four-week coverage on the same v7.6-accepted datasets rose from 27/208 to 203/208. [Joel’s ten objections and matched replay](<Joel critique/README.md>) |
+| Positive controls | Benefit 0.833 [0.778, 0.895]. Harm 1.159 [1.090, 1.238]. [Review findings](<iterative review/candidates/m206/review-findings.md>) |
 
 ## 1. Overview — problems, causes, solutions and evidence
 
@@ -53,7 +45,7 @@ The earlier joint fitter estimated k and theta together in the first window but 
 
 The old apparent high coverage arose with unusably wide intervals. The new candidate provides meaningful precision in this stress design. In the matched 2022 Table 8 replay, all three 95% intervals narrow substantially; for example, pair 1/0 moves from 1.030 [0.322, 1.236] to 1.012 [0.968, 1.055]. The 2021 results are broadly unchanged, with modestly wider intervals. Coverage in sampled studies is not universally improved.
 
-**Decision:** the early fixed-rate fitter is restored in m201 to keep the baseline tied to the start. [Full stress, Table 8 and coverage comparisons](PR-SCIENTIFIC-EVIDENCE.md#1-all-window-joint-fitting-and-uncertainty-coverage).
+**Historical decision:** m201 restored the early fixed rate to keep the baseline tied to the start. m206 accounts for depletion in those opening weeks. [Full stress, Table 8 and coverage comparisons](PR-SCIENTIFIC-EVIDENCE.md#1-all-window-joint-fitting-and-uncertainty-coverage).
 
 ## 3. New theoretical finding: poor frailty precision does not necessarily imply poor KCOR precision
 
@@ -123,17 +115,10 @@ See [full correction table](PR-SCIENTIFIC-EVIDENCE.md#5-implemented-mathematical
 
 ## 7. Scientific conclusions and approval requested
 
-The candidate restores the first-four-week baseline. The theoretical calculations continue to describe how few deaths and short windows limit frailty resolution. Retain the narrower two-stage method as a matched trial until its broader performance is understood.
+The candidate keeps the baseline tied to the opening four weeks. Exact opening-survival calibration fixes the bias seen with exact counts. The theoretical calculations describe how limited deaths and quiet follow-up affect frailty resolution. The matched runs quantify uncertainty and document cases where baseline and model assumptions matter. [Review findings](<iterative review/candidates/m206/review-findings.md>)
 
-The lead author should decide on:
-- fixed-rate replays of estimates and uncertainty previously calculated with the common-rate fitter;
-- inclusion of the theoretical precision limits and higher-information contamination companion;
-- adoption of the nonlinear survivor-law and entry corrections, including the deficit attribution convention;
-- final empirical reporting and sensitivity-only interpretation of alpha.
-- treatment of fits near the frailty ceiling: a noiseless fit at variance 99.95 was accurately recovered but reset to zero, moving KCOR from 1 to 0.314. Retaining the constrained estimate corrects that case without resolving genuinely weak information. Matched Czech results reduce the youngest dose-2 bound hits from 287/999 (cap 100) to 7/999 (cap 200) and zero (cap 500); a wider bound is a candidate, not an identification guarantee. [Decision evidence](objections/8.4/README.md).
+The lead-author decisions are adoption of early-survival calibration, incorporation of the precision limits, and the scope of the optional wave and entry corrections. [Joel’s ten objections and matched replay](<Joel critique/README.md>)
 
-The implemented corrections and proposed candidates are kept separate. The numerical results above are properties of the documented studies and models, not evidence of treatment effects in the Czech registry.
-
-**Read next:** [Detailed scientific comparisons and evidence](PR-SCIENTIFIC-EVIDENCE.md) · [Clean manuscript](<iterative review/KCOR-clean.pdf>) · [Cumulative linked redline](<iterative review/KCOR-redline.pdf>) · [Objection-by-objection evidence](README.md).
+**Read next:** [Detailed scientific comparisons and evidence](PR-SCIENTIFIC-EVIDENCE.md) · [Clean manuscript](<iterative review/KCOR-clean.pdf>) · [Linked m201-to-m206 redline](<iterative review/KCOR-redline.pdf>) · [Objection-by-objection evidence](README.md).
 
 The two PDFs present the current implemented edition; experimental changes that await approval are described in the evidence rather than silently included in the paper.

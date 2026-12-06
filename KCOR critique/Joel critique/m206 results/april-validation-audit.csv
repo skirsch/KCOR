@@ -1,0 +1,6 @@
+scenario_name,repetitions,distinct_points,interval_hits
+Gamma-frailty null,500,1,500
+Injected effect (benefit),500,1,500
+Injected effect (harm),500,1,500
+Non-gamma frailty,500,500,127
+Sparse events,500,1,500

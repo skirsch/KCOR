@@ -1,12 +1,12 @@
 # KCOR revision: detailed scientific evidence
 
-> **Current decision.** m201 restores the early fixed-rate fitter. Findings and decisions from the joint-rate edition below are historical. See the [rollback record](<iterative review/candidates/m201/README.md>) for the implementation and completed replays.
+> **Current candidate.** See [m206 candidate](<iterative review/candidates/m206/README.md>), [Coverage validation](<iterative review/candidates/m206/overlay/analysis/current_validation/README.md>), [Czech replays](<iterative review/candidates/m206/overlay/analysis/early_calibrated_replays/README.md>), and [Joel’s ten objections and matched replay](<Joel critique/README.md>) for m206. The fitter comparisons below preserve the evidence that motivated each earlier decision.
 
 **Companion to the [lead-author presentation](PR-PRESENTATION.md) | 25 November 2026**
 
 This briefing presents the scientific results of the KCOR revision, from the most consequential mathematical and numerical findings to specific implementation and manuscript corrections. It distinguishes tested candidate changes that await lead-author approval from changes already incorporated into the revised edition.
 
-## Current m201 evidence
+## Historical m201 evidence
 
 - [Table 8 and Czech S6, with matched bootstrap and flags](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>)
 - [January 2023 endpoint references across W20–W35](analysis/czech-fitted-reference/january-fixed-rate/README.md)

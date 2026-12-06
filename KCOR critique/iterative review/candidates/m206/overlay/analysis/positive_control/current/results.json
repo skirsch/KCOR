@@ -1,0 +1,206 @@
+{
+  "draws": 999,
+  "seed": 33080,
+  "workbook_sha256": "5eb466af2e5f0ad1b5c4bcfd627725811aff9701b22a7ec9364088e62d2b64d0",
+  "method_sha256": "6d488bf202267504f57b4920377ffa0aea58eb7531fe9ffef1cf92d6ec2e4d7d",
+  "anchor": 5,
+  "skip": 2,
+  "quiet_indices": [
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127,
+    128,
+    129,
+    130,
+    131,
+    132
+  ],
+  "gamma": 0.0016346153846153847,
+  "week80": "2022-12-26",
+  "scenarios": {
+    "benefit": {
+      "workbook": 0.8334485283733393,
+      "fits": [
+        {
+          "k": 0.001990244569457984,
+          "theta": 1.386843176913169,
+          "raw": 1.386843176913169,
+          "status": "ok",
+          "success": true,
+          "flag": false,
+          "upper_bound": false,
+          "gap_first_pass": null,
+          "gap_seed_status": "unavailable_seed",
+          "residual": false,
+          "theta_interval": [
+            1.0219254255533754,
+            1.71048951415773
+          ],
+          "k_interval": [
+            0.0018552522476493628,
+            0.0021412256342022646
+          ],
+          "flagged_draws": 0,
+          "residual_draws": 39,
+          "unsuccessful_draws": 0
+        },
+        {
+          "k": 0.001984362157127982,
+          "theta": 1.9354172763692643,
+          "raw": 1.9354172763692643,
+          "status": "ok",
+          "success": true,
+          "flag": false,
+          "upper_bound": false,
+          "gap_first_pass": null,
+          "gap_seed_status": "unavailable_seed",
+          "residual": false,
+          "theta_interval": [
+            1.5571112109122656,
+            2.2794345749955554
+          ],
+          "k_interval": [
+            0.0018406500197055,
+            0.0021231867714239564
+          ],
+          "flagged_draws": 0,
+          "residual_draws": 42,
+          "unsuccessful_draws": 0
+        }
+      ],
+      "rounding_exits": [
+        146,
+        152
+      ],
+      "historical_raw": [
+        0.8245963707148335,
+        0.7556228525607673,
+        0.8984004594410694
+      ],
+      "matched_raw": [
+        0.8224570873969926,
+        0.7439653688118437,
+        0.9014011515505432
+      ],
+      "fitted": [
+        0.8334485283733393,
+        0.7784316957278833,
+        0.8946680545599401
+      ]
+    },
+    "harm": {
+      "workbook": 1.158963625455208,
+      "fits": [
+        {
+          "k": 0.001990244569457984,
+          "theta": 1.386843176913169,
+          "raw": 1.386843176913169,
+          "status": "ok",
+          "success": true,
+          "flag": false,
+          "upper_bound": false,
+          "gap_first_pass": null,
+          "gap_seed_status": "unavailable_seed",
+          "residual": false,
+          "theta_interval": [
+            1.0219254255533754,
+            1.71048951415773
+          ],
+          "k_interval": [
+            0.0018552522476493628,
+            0.0021412256342022646
+          ],
+          "flagged_draws": 0,
+          "residual_draws": 39,
+          "unsuccessful_draws": 0
+        },
+        {
+          "k": 0.0019827524521233604,
+          "theta": 1.730533139244023,
+          "raw": 1.730533139244023,
+          "status": "ok",
+          "success": true,
+          "flag": false,
+          "upper_bound": false,
+          "gap_first_pass": null,
+          "gap_seed_status": "unavailable_seed",
+          "residual": false,
+          "theta_interval": [
+            1.361727740432371,
+            2.105468816617758
+          ],
+          "k_interval": [
+            0.0018371180579285907,
+            0.0021332973941186897
+          ],
+          "flagged_draws": 0,
+          "residual_draws": 42,
+          "unsuccessful_draws": 0
+        }
+      ],
+      "rounding_exits": [
+        146,
+        154
+      ],
+      "historical_raw": [
+        1.1069838521251363,
+        1.012037528076225,
+        1.2090674860201662
+      ],
+      "matched_raw": [
+        1.1131553867839203,
+        1.012495060515728,
+        1.229152316397592
+      ],
+      "fitted": [
+        1.1589636254552078,
+        1.0904649936687778,
+        1.2377830187539036
+      ]
+    }
+  }
+}

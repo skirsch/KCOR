@@ -1,0 +1,13 @@
+{
+  "draws": 999,
+  "seed": 33080,
+  "sources": {
+    "Otevrena-data-NR-26-30-COVID-19-prehled-populace-2024-01.csv.gz": "a4e94aa6e589e576e6d9e0b928a89bf0e6b2d32cd0f146332f9da782afd39ac0",
+    "KCOR_CMR.xlsx": "62f1db184c7606f21dd9a69665b824a0879dc593fe15ff78b325445d310783c8",
+    "january_2023_reference_intervals_by_age_1950.csv": "3471fb5fbd55ae523e25b0497988b0754a992198e6b5f100d07c28c0ddfb13cc",
+    "bootstrap_january_references_by_age.py": "5997d0717d9f570f8becdd96ee378c5c93a9840ad4fbd34b9efaf68f6615cd55",
+    "KCOR.py": "0d6217a12000531f1ef45462d60fcd4f15c74d4972af303aa5d38b362fe32e64",
+    "Czech.yaml": "91d47188f2dc0dadb2b1cfdf313953212684384121cfbf3b63e9acae18b2a797",
+    "audit_maximum_enrollment_span.py": "80f1707998d43ad39b01906e7d89229606c4b0c4cd77c293c5b6da7df9a4386c"
+  }
+}

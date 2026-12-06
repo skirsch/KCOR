@@ -1,0 +1,171 @@
+{
+  "fitter_sha256": "6d488bf202267504f57b4920377ffa0aea58eb7531fe9ffef1cf92d6ec2e4d7d",
+  "fit_profile_sha256": "11cdd1d3119becf19dad54bc678e04d06ed164a88377899953d1a300ce2620af",
+  "method": {
+    "rate_calibration": "early_survival_per_candidate_theta",
+    "bootstrap_layout": "disjoint_fixed_age_dose_sizes",
+    "windows": [
+      [
+        2,
+        26
+      ],
+      [
+        35,
+        52
+      ]
+    ],
+    "dataset_size": 1000000,
+    "seed": 20261124,
+    "bootstrap_draws": 199,
+    "target": 1.0
+  },
+  "current": {
+    "covered": 96,
+    "datasets": 100,
+    "coverage_ci": [
+      0.90074284328734,
+      0.9889955060138118
+    ],
+    "mean_point_ci": [
+      1.0018620284963455,
+      1.0001202341924325,
+      1.0036038228002586
+    ],
+    "mean_width_ci": [
+      0.03956127405278297,
+      0.03802076171546756,
+      0.041101786390098385
+    ],
+    "below_truth": 0,
+    "above_truth": 4
+  },
+  "historical_pooling_weights": {
+    "covered": 96,
+    "datasets": 100,
+    "coverage_ci": [
+      0.90074284328734,
+      0.9889955060138118
+    ],
+    "mean_point_ci": [
+      1.0018628798882814,
+      1.0001206120333765,
+      1.0036051477431862
+    ],
+    "mean_width_ci": [
+      0.03970778114077575,
+      0.038149791016414844,
+      0.041265771265136655
+    ],
+    "below_truth": 0,
+    "above_truth": 4
+  },
+  "exact_count_point": 1.0000000002245204,
+  "exact_count_parameters": [
+    [
+      [
+        0.0019999999999976716,
+        3.9999999997059916
+      ],
+      [
+        0.0019999999999979505,
+        0.4999999997447311
+      ]
+    ],
+    [
+      [
+        0.000999999999941387,
+        3.9999999706270866
+      ],
+      [
+        0.0009999999999999295,
+        0.49999999996678224
+      ]
+    ]
+  ],
+  "recentered_diagnostic": {
+    "covered": 96,
+    "datasets": 100,
+    "coverage_ci": [
+      0.90074284328734,
+      0.9889955060138118
+    ],
+    "mean_point_ci": [
+      1.0018620284963455,
+      1.0001202341924325,
+      1.0036038228002586
+    ],
+    "mean_width_ci": [
+      0.03956127405278297,
+      0.03802076171546756,
+      0.041101786390098385
+    ],
+    "below_truth": 0,
+    "above_truth": 4
+  },
+  "current_by_age": [
+    {
+      "covered": 94,
+      "datasets": 100,
+      "coverage_ci": [
+        0.8739700654191771,
+        0.9776651139286836
+      ],
+      "mean_point_ci": [
+        1.0006664659120625,
+        0.9986598226397142,
+        1.002673109184411
+      ],
+      "mean_width_ci": [
+        0.04397457868993379,
+        0.04184733018452812,
+        0.046101827195339465
+      ],
+      "below_truth": 4,
+      "above_truth": 2
+    },
+    {
+      "covered": 91,
+      "datasets": 100,
+      "coverage_ci": [
+        0.83601774497036,
+        0.9580164043716084
+      ],
+      "mean_point_ci": [
+        1.004573086542741,
+        1.0004378926678783,
+        1.0087082804176035
+      ],
+      "mean_width_ci": [
+        0.07707426135723056,
+        0.07239648506054938,
+        0.08175203765391173
+      ],
+      "below_truth": 1,
+      "above_truth": 8
+    }
+  ],
+  "fit_failures": 0,
+  "max_iterations_used": 0,
+  "original_datasets_with_residual_flag": 18,
+  "bootstrap_histories_with_residual_flag": 19493,
+  "mean_frailty_ci": [
+    [
+      3.9281309219472127,
+      3.8337188325432767,
+      4.022543011351148
+    ],
+    [
+      0.6252565006448028,
+      0.5512988960793004,
+      0.6992141052103051
+    ]
+  ],
+  "coverage_with_clear_point_screen": {
+    "covered": 79,
+    "datasets": 82,
+    "coverage_ci": [
+      0.89678497838181,
+      0.9923907226980322
+    ]
+  }
+}

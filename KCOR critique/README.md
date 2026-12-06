@@ -1,8 +1,10 @@
 # KCOR critique
 
-**Current package: [m200 review status](CURRENT-STATE.md).** The [objection lineage](OBJECTION-LINEAGE.md) links to the original and analyst-supplied wave-exponent evaluation series.
+**Current package: [m206 review status](CURRENT-STATE.md).** The [objection lineage](OBJECTION-LINEAGE.md) links to the original and analyst-supplied wave-exponent evaluation series.
 
 **Start with the [lead-author presentation](PR-PRESENTATION.md) or the [three-minute simplified briefing](PR-BRIEFING.md).** The [detailed scientific evidence](PR-SCIENTIFIC-EVIDENCE.md) supports its conclusions. The numbered investigations are now all under [objections/](objections/).
+
+[Joel’s ten objections and matched replay](<Joel critique/README.md>) records the external review and the matching simulations.
 
 The folder ID is `x.y`. The first number identifies the review series and the second identifies the objection within it. Series 1 contains the six original PR #5 objections. Series 2 contains findings N1–N10 from the first three-path LLM evaluation. An ID stays with its objection when a later edition revisits it.
 
@@ -27,7 +29,7 @@ Series 3 records the [multi-edition evaluation](<iterative review/evaluations/3/
 | The paper as originally reviewed and the two original critiques | [78-page manuscript](original-review/KCOR.pdf) · [original review](original-review/KCOR_Review_EN.md) · [independent review](original-review/KCOR_Independent_Review_EN.md) |
 | The six PR #5 objections, their evidence and the proposed software fixes | [PR #5 evidence index](PR5-evidence.md). Its recommendations describe the stage before the revisions. |
 | What we have changed, what is deferred, and what needs approval | [Revision decisions](<iterative review/decisions.md>) · [checks by objection](<revision-records.md>) |
-| The selectable editions of the method and the current paper | [Revision workspace](<iterative review/README.md>) · [clean PDF](<iterative review/KCOR-clean.pdf>) · [cumulative redline](<iterative review/KCOR-redline.pdf>) |
+| The selectable editions of the method and the current paper | [Revision workspace](<iterative review/README.md>) · [clean PDF](<iterative review/KCOR-clean.pdf>) · [m201-to-m206 redline](<iterative review/KCOR-redline.pdf>) |
 | How to run independent LLM evaluations and judge convergence | [Evaluation procedure and run archive](<iterative review/evaluations/README.md>) |
 | Ideas proposed by the author | [Proposed Cox derivation](<iterative review/author-proposals/objection-5-cox-gamma-derivation.md>) |
 

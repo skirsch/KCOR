@@ -1,0 +1,6 @@
+gamma 0 4 point, variances, flags and bounds match
+heterogeneous 0 7 point, variances, flags and bounds match
+gamma 41 7 point, variances, flags and bounds match
+heterogeneous 41 4 point, variances, flags and bounds match
+KCOR_SYNTH-hve_rebound point, variances, flags and bounds match
+KCOR_SYNTH_2W-hve_rebound point, variances, flags and bounds match

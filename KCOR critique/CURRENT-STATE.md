@@ -1,16 +1,11 @@
 # Current KCOR review state
 
-**m201 restores the early fixed-rate fitter for the candidate.** The reported baseline rate comes from the first four accumulating weeks. Later quiet weeks estimate frailty without refitting the baseline. The [m201 dependency record](<iterative review/candidates/m201/README.md>) lists the retained corrections and completed empirical replays.
+**m206 is the candidate for lead-author review in draft PR #6.** It calibrates the starting rate from the opening four weeks while accounting for depletion at each candidate frailty variance. Frailty is scored on the remaining quiet weeks. The four-week reporting reference stays in place.
 
-- [m201 materializer](<iterative review/candidates/m201/README.md>) and [preserved m200](<iterative review/candidates/m200/README.md>).
-- [Clean manuscript](<iterative review/KCOR-clean.pdf>) and [fitter rollback redline](<iterative review/KCOR-redline.pdf>).
-- The [updated two-stage no-wave check](<iterative review/candidates/m201/README.md#updated-two-stage-no-wave-check>) covers the true KCOR of 1 in 98 of 100 datasets. The first four weeks calibrate the initial rate. The other 21 weeks of the first quiet window and all 18 weeks of the second fit frailty.
-- [Full fixed-rate Table 8 and Czech S6 replays](<iterative review/candidates/m201/overlay/analysis/fixed_rate_replays/README.md>) with 999 person-bootstrap draws per comparison.
-- The historical fixed-rate check covered 1 in 78 of 100 datasets. Checking the same historical intervals against the exact-count fitted value gave 93 of 100 as a diagnostic. The operational m201 fitter still uses the early fixed-rate strategy.
+- [m206 candidate](<iterative review/candidates/m206/README.md>) · [m201 checkpoint](<iterative review/candidates/m201/README.md>) · [Review findings](<iterative review/candidates/m206/review-findings.md>)
+- [Clean manuscript and supplement](<iterative review/KCOR-clean.pdf>) · [Redline against m201 with objection links](<iterative review/KCOR-redline.pdf>)
+- [Czech replays](<iterative review/candidates/m206/overlay/analysis/early_calibrated_replays/README.md>). All six Table 8 intervals include 1. S6 pooled W24 dose 2 versus dose 0 is 1.066 [1.025, 1.108] through 2024-W16.
+- [Coverage validation](<iterative review/candidates/m206/overlay/analysis/current_validation/README.md>). S8 covered the known null in 96/100 independent simulations. The smaller test covered it in 104/120 unanchored and 109/120 anchored.
+- [Joel’s ten objections and matched replay](<Joel critique/README.md>). On the 208 four-week null datasets accepted by v7.6, coverage increased from 27/208 to 203/208.
 
-- [Fixed-rate Czech January endpoint study](analysis/czech-fitted-reference/january-fixed-rate/README.md) compares both anchors on matched W20–W35 draws.
-- [Czech quiet-baseline diagnostic](analysis/czech-quiet-baseline/README.md) gives the observed and corrected hazards, the residual slope by age and the W47 winter calibration.
-
-The most recent blind review evaluated m199. [m200 implemented 6.2 and 6.3](<iterative review/evaluations/analyst-supplied-alpha/6/README.md>). Finding 6.1, stabilization-skip sensitivity, remains open.
-
-Start with the [lead-author briefing](PR-BRIEFING.md). The [objection lineage](OBJECTION-LINEAGE.md) records the earlier findings and decisions.
+The last blind LLM round evaluated m205. m206 incorporates its reproduced numerical corrections and manuscript changes. The test suite returned 52 passes and one legacy Czech QA failure that also occurred on the two preceding editions. The expected spot-check configuration for that fixture is missing.

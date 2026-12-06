@@ -1,0 +1,39 @@
+{
+  "cells_verified": 1323,
+  "pair_windows": 189,
+  "pair_windows_flagged": 189,
+  "arm_screen_counts": [
+    {
+      "residual_screen_num": "clear",
+      "residual_screen_den": "flag",
+      "pair_windows": 21
+    },
+    {
+      "residual_screen_num": "flag",
+      "residual_screen_den": "clear",
+      "pair_windows": 4
+    },
+    {
+      "residual_screen_num": "flag",
+      "residual_screen_den": "flag",
+      "pair_windows": 164
+    }
+  ],
+  "figure_enrollment": "2021_24",
+  "sha256": {
+    "code/KCOR.py": "6d488bf202267504f57b4920377ffa0aea58eb7531fe9ffef1cf92d6ec2e4d7d",
+    "code/kcor_early_fit.py": "11cdd1d3119becf19dad54bc678e04d06ed164a88377899953d1a300ce2620af",
+    "code/kcor_survivor.py": "f6d9dfe3dc03feaa444a54d31ab78434ff7a4e487847d1f0c609423ee20ed0c7",
+    "code/bootstrap_reporting.py": "7562a8b6a63f1289642b6c98041c7d08b7b841a429c2ea8b785321d19f8e6e99",
+    "code/generate_sensitivity_figure.py": "0aede859b8f41c4e7fa819f28969c131f034149d13a2c24c2383e37dbef024b3",
+    "data/Czech/Czech.yaml": "1cdf7b929ee46ffed0fc8e8abd5d90e50834d116cf38e35e1a0b37e21a8ed1b8",
+    "data/Czech/KCOR_CMR.xlsx": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+    "requirements.txt": "9f56ebb517532f65ae00d608d092502e843d270c6e299c8d738e1c157815f722",
+    "analysis/sensitivity/replay.py": "4866188c116bfb612f263448bf2408dac0066c13a04037d8e328a2d7d7de24b7",
+    "analysis/sensitivity/current/KCOR_SA_cells.csv": "58651320c45348f8c970d7814ad2384d6127d3daaddc5d41fba5f0a5927fe717",
+    "analysis/sensitivity/current/KCOR_SA.xlsx": "92b37848fc34ddec423e328506962ea182d4e5614cf457a74216e21501c10edd",
+    "analysis/sensitivity/summary.json": "53fb0bf0e044e8eb87b9a8783ccf9829da5bc6fb05f8f70b4c21340a0dc810d9",
+    "analysis/sensitivity/ranges.csv": "57857bb82790bddc7a1683a1f8b0cf5c0efaef2fc73adea9c68efeb558dc39f3",
+    "documentation/preprint/figures/fig_sensitivity_overview.png": "b0cb9d8553d035ac93842f475868d74ae6bd64510aa4d185519e7fed6e642659"
+  }
+}
