@@ -1,0 +1,15 @@
+{
+  "replicates": [
+    0,
+    34,
+    64
+  ],
+  "histories_per_dataset": 6,
+  "age_groups": [
+    0,
+    1940,
+    1950
+  ],
+  "within_group_sampling_verified": true,
+  "max_absolute_difference": 2.220446049250313e-16
+}

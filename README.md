@@ -1,4 +1,12 @@
-# KCOR v7.3 - Kirsch Cumulative Outcomes Ratio Analysis
+# KCOR v7.7 (m206) - Kirsch Cumulative Outcomes Ratio Analysis
+
+The default `code/KCOR.py` and `make KCOR` now use Jasmin's m206 implementation from [PR #6](https://github.com/skirsch/KCOR/pull/6). It calibrates the opening mortality rate for each candidate frailty variance and fits variance using the other designated quiet weeks. Ordinary workbook intervals use 999 person-history bootstrap draws with a complete refit in every draw; the original dataset supplies the point estimate.
+
+`KCOR_BOOTSTRAP_DRAWS` controls the number of draws (default 999), `KCOR_BOOTSTRAP_WORKERS` the worker count (default 5), and `KCOR_BOOTSTRAP_SEED` the seed (default 33080). Setting draws to 0 produces points without intervals, not legacy analytic intervals. Use WSL for the standard Makefile commands. Full-refit intervals take substantially longer than the old analytic calculation.
+
+The promoted Czech configuration uses `identified_only` wave correction with no identified exponent. Forced alpha 1.18 remains an explicit sensitivity setting. Fixed-cohort histories must contain complete, reconcilable weekly counts; unsupported histories or pooling compositions can have unavailable intervals.
+
+The [m206 review and validation](KCOR%20critique/iterative%20review/candidates/m206/README.md) document the method and its limitations. Archived editions remain reproducible through their materializers. Existing result workbooks are historical until regenerated. The older methodology and version descriptions below are retained as historical reference; the m206 documentation governs the current fitting and uncertainty calculation.
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

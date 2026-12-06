@@ -76,7 +76,7 @@ uses slope8 (quantile regression depletion-mode normalization) and direct hazard
 """
 
 # Version information
-VERSION = "v7.6"                # KCOR version number
+VERSION = "v7.7 (m206)"         # Promoted m206 fitting and full-refit intervals
 
 # Version History:
 # v4.0 - Initial implementation with slope correction applied to individual MRs then cumulated
@@ -241,6 +241,7 @@ Dose combination: 2 vs 0 [2021_24]
 import sys
 import math
 import os
+import re
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -252,8 +253,8 @@ import shutil
 import csv
 import time
 import statsmodels.api as sm
-from scipy.optimize import least_squares, minimize
-from scipy.special import gammaln
+from scipy.optimize import brentq, least_squares, minimize
+from scipy.special import betaln, gammaln
 
 # Dependencies: pandas, numpy, openpyxl, statsmodels, scipy
 
@@ -263,6 +264,8 @@ from scipy.special import gammaln
 
 # this is the number of weeks of data to use in the KCOR normalization baseline computation. 
 # the accumulation starts after DYNAMIC_HVE_SKIP_WEEKS. 
+DEFAULT_GOMPERTZ_MAX_ITERATIONS = 50
+
 KCOR_NORMALIZATION_WEEKS = 4     # Number of weeks of data to use to compute the KCOR normalization baseline. 
 
 AGE_RANGE = 10                  # Bucket size for YearOfBirth aggregation (e.g., 10 -> 1920, 1930, ..., 2000)
@@ -306,7 +309,12 @@ SLOPE_DEBUG_ENABLED = True
 
 # Global dictionary to store ASMR weights per sheet (computed in build_kcor_rows)
 # Key: sheet_name, Value: dict mapping YearOfBirth to weight
-ASMR_WEIGHTS_BY_SHEET = {}
+ASMR_WEIGHTS_BY_SHEET = {}  # Ordinary: sheet; batched MC: (sheet, mc_id).
+
+
+def _asmr_weights_for(sheet, mc_id=None):
+    key=sheet if mc_id is None or pd.isna(mc_id) else (sheet,mc_id)
+    return ASMR_WEIGHTS_BY_SHEET.get(key,{})
 
 
 def is_special_aggregate_yob(yob):
@@ -316,7 +324,7 @@ def is_special_aggregate_yob(yob):
         return False
 
 
-def year_of_birth_label(yob):
+def year_of_birth_label(yob, available_ages=False):
     try:
         yob_int = int(yob)
     except (TypeError, ValueError):
@@ -324,9 +332,9 @@ def year_of_birth_label(yob):
     if yob_int == 0:
         return "ASMR (direct)"
     if yob_int == -3:
-        return "All Ages ASMR"
+        return "All available ages ASMR" if available_ages else "All Ages ASMR"
     if yob_int == -2:
-        return "All Ages"
+        return "All available ages" if available_ages else "All Ages"
     if yob_int == POST_1960_COHORT_YOB:
         return "-60 (born 1960+)"
     if yob_int == -1:
@@ -927,8 +935,15 @@ def hazard_from_mr(mr: np.ndarray) -> np.ndarray:
     We use log1p for numerical stability when mr is small.
     """
     mr_arr = np.asarray(mr, dtype=float)
-    mr_arr = np.clip(mr_arr, 0.0, 1.0 - EPS)
-    return -np.log1p(-mr_arr)
+    invalid = (mr_arr < 0.0) | (mr_arr > 1.0)
+    exhausted = mr_arr == 1.0
+    if np.any(invalid | exhausted):
+        warnings.warn("Invalid or exhausted weekly risk set; finite hazard unavailable", RuntimeWarning)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        hazard = -np.log1p(-mr_arr)
+    # Infinity marks an explicitly invalid/exhausted observation, distinct from
+    # a missing observation in the legacy aggregation path.
+    return np.where(invalid | exhausted, np.inf, hazard)
 
 
 # ---------------------------------------------------------------------------
@@ -1006,27 +1021,23 @@ def invert_gamma_frailty(H_obs, theta):
     H_arr = np.asarray(H_obs, dtype=float)
     theta = float(theta)
     if theta < KCOR6_THETA_EPS:
-        return H_arr.copy()
+        return np.where(np.isfinite(H_arr), H_arr, np.nan)
 
-    # Numerical guardrail: cap theta so theta*H does not overflow expm1.
-    # This preserves monotonicity while preventing hard failures in extreme fits.
-    finite_H = H_arr[np.isfinite(H_arr)]
-    if finite_H.size > 0:
-        max_H = float(np.nanmax(np.abs(finite_H)))
-    else:
-        max_H = 0.0
-    if max_H > EPS:
-        max_theta_for_exp = 80.0 / max_H
-        if np.isfinite(max_theta_for_exp) and max_theta_for_exp > 0.0:
-            theta = min(theta, max_theta_for_exp)
-
-    z = theta * H_arr
-    z = np.clip(z, -80.0, 80.0)
-    return np.expm1(z) / max(theta, KCOR6_THETA_EPS)
+    # Evaluate the inverse at the fitted variance. Only unrepresentable
+    # values are unavailable; later follow-up cannot change earlier values.
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        z = theta * H_arr
+        result = np.expm1(z) / theta
+        large = (z > 700.0) & np.isfinite(z)
+        result = np.where(large, np.exp(z - np.log(theta)), result)
+    failed = np.isinf(result) | np.isinf(H_arr)
+    if np.any(failed):
+        warnings.warn("Gamma inversion exceeds numerical range or risk set is exhausted", RuntimeWarning)
+    return np.where(failed, np.nan, result)
 
 
 def gamma_moment_alpha(theta, alpha):
-    """Return E[z**alpha | t] under the gamma-frailty working model."""
+    """Alpha moment of a mean-one gamma, used as the later-wave proxy."""
     theta_arr = np.asarray(theta, dtype=float)
     out = np.ones_like(theta_arr, dtype=float)
     if abs(float(alpha) - 1.0) <= NPH_IDENTITY_TOL:
@@ -1040,11 +1051,23 @@ def gamma_moment_alpha(theta, alpha):
 
 
 def propagate_theta(theta_start, delta_h):
-    """Propagate gamma frailty variance after cumulative baseline hazard delta_h."""
+    """Baseline-tilted gamma scale, given mean-one gamma frailty at enrollment."""
     theta_arr = np.asarray(theta_start, dtype=float)
     delta_arr = np.asarray(delta_h, dtype=float)
     denom = 1.0 + np.maximum(theta_arr, 0.0) * np.maximum(delta_arr, 0.0)
     return np.maximum(theta_arr, 0.0) / np.maximum(denom, EPS)
+
+
+def _wave_entry_moments(theta, baseline, alpha):
+    """Mean and alpha moment conditional on baseline-only survival to wave entry."""
+    if theta < KCOR6_THETA_EPS:
+        return 1.0, 1.0
+    shape = 1.0 / theta
+    log_mean = -np.log1p(theta * baseline)
+    log_scale = np.log(theta) + log_mean
+    # Gamma(shape + alpha) / Gamma(shape) = Gamma(alpha) / Beta(shape, alpha).
+    log_moment = gammaln(alpha) - betaln(shape, alpha) + alpha * log_scale
+    return np.exp(log_mean), np.exp(log_moment)
 
 
 def fit_k_theta_cumhaz(t, H_obs, k0=None, theta0=0.1):
@@ -1123,7 +1146,19 @@ def fit_k_theta_cumhaz(t, H_obs, k0=None, theta0=0.1):
         }
 
 
-def fit_theta0_gompertz(
+def weekly_gamma_hazard(baseline_start, baseline_increment, theta):
+    """Observed integrated hazard for one week under mean-one gamma frailty."""
+    if theta == 0.0:
+        return baseline_increment
+    return np.log1p(theta * baseline_increment / (1.0 + theta * baseline_start)) / theta
+
+
+def _gompertz_week_factor(gamma):
+    """Integral of exp(gamma * u) over a unit week starting at u = 0."""
+    return np.expm1(gamma) / gamma if gamma != 0.0 else 1.0
+
+
+def _fit_fixed_rate_gamma(
     h_arr,
     t_rebased,
     quiet_mask,
@@ -1131,22 +1166,11 @@ def fit_theta0_gompertz(
     gamma_per_week,
     theta0_init=1.0,
     deaths_arr=None,
+    *,
+    account_entry=False,
+    marked_wave_mask=None,
 ):
-    """Estimate theta0 using v7.4 delta-iteration (hazard space).
-
-    Inputs:
-      - h_arr: NPH-corrected weekly hazard series (same stream used downstream).
-      - t_rebased: enrollment-week index rebased so the first post-skip week is at 0.
-      - quiet_mask: mask of quiet weeks from configured theta estimation windows.
-
-    v7.4 steps:
-      1) Direct k read from early post-skip weeks (no optimization/bounds):
-         k = mean(h_obs(t) / exp(gamma*t)) over first k_anchor_weeks.
-      2) Initial theta from first quiet window only (pre-first-wave window).
-      3) Hold k fixed; iterate theta + delta_i across all quiet windows.
-         If first-pass delta is negative, signal is treated as insufficient and we
-         apply theta=0.0 (no frailty correction) instead of fallback refitting.
-    """
+    """Estimate frailty across quiet windows with the early baseline held fixed."""
     h_arr = np.asarray(h_arr, dtype=float)
     t_r = np.asarray(t_rebased, dtype=float)
     quiet = np.asarray(quiet_mask, dtype=bool)
@@ -1155,11 +1179,11 @@ def fit_theta0_gompertz(
 
     gom_cfg = get_gompertz_theta_fit_config()
     degen_cfg = get_theta_degenerate_fit_config()
-    theta0_max = float(degen_cfg.get("theta0_max", 100.0))
+    theta0_max = float(degen_cfg.get("theta0_max", 500.0))
     min_quiet_deaths = int(degen_cfg.get("min_quiet_deaths", 30))
     bad_fit_relrmse_threshold = float(degen_cfg.get("bad_fit_relrmse_threshold", 1e5))
     convergence_tol = float(gom_cfg.get("convergence_tol", 1e-8))
-    max_iterations = int(gom_cfg.get("max_iterations", 25))
+    max_iterations = int(gom_cfg.get("max_iterations", DEFAULT_GOMPERTZ_MAX_ITERATIONS))
     deaths = None if deaths_arr is None else np.asarray(deaths_arr, dtype=float)
 
     valid = np.isfinite(h_arr) & np.isfinite(t_r)
@@ -1223,21 +1247,25 @@ def fit_theta0_gompertz(
     post_idx = np.where(post_skip)[0]
     if post_idx.size == 0:
         return _fail(np.nan, "empty_post_skip", 0)
-    anchor_mask = post_skip & (t_r < float(k_anchor_weeks))
-    fit_mask_theta = (quiet | anchor_mask) & post_skip
+    fit_eligible = post_skip if marked_wave_mask is None else post_skip & ~marked_wave_mask
+    anchor_mask = fit_eligible & (t_r < float(k_anchor_weeks))
+    fit_mask_theta = (quiet | anchor_mask) & fit_eligible
     anchor_idx = np.where(anchor_mask)[0]
     if anchor_idx.size == 0:
         return _fail(np.nan, "empty_anchor", int(np.count_nonzero(fit_mask_theta)))
-    scale = np.exp(gamma * t_r[anchor_idx])
+    # Unit-scale Gompertz cumulative hazard at week entry and growth over that week.
+    unit_start = np.zeros_like(t_r)
+    unit_week = np.zeros_like(t_r)
+    unit_start[post_skip] = np.expm1(gamma * t_r[post_skip]) / gamma
+    unit_week[post_skip] = np.exp(gamma * t_r[post_skip]) * _gompertz_week_factor(gamma)
+    scale = unit_week[anchor_idx]
     k_terms = h_arr[anchor_idx] / np.where(scale > EPS, scale, EPS)
     k_terms = k_terms[np.isfinite(k_terms)]
-    if k_terms.size == 0:
-        return _fail(np.nan, "k_anchor_too_small", int(np.count_nonzero(fit_mask_theta)))
-    k_fixed = float(np.average(k_terms))
+    k_fixed = float(np.average(k_terms)) if k_terms.size else np.nan
+    quiet_only_mask = quiet & fit_eligible
     if not np.isfinite(k_fixed) or k_fixed <= EPS:
         return _fail(np.nan, "k_anchor_too_small", int(np.count_nonzero(fit_mask_theta)))
 
-    quiet_only_mask = quiet & post_skip
     quiet_idx = np.where(quiet_only_mask)[0]
     if quiet_idx.size < 3:
         return _fail(k_fixed, "n_fit<3", int(quiet_idx.size))
@@ -1318,29 +1346,20 @@ def fit_theta0_gompertz(
     if first_idx.size < 3:
         return _fail(k_fixed, "first_quiet_window_too_small", int(first_idx.size))
 
-    def _build_H_gom_discrete(k_val):
-        H = np.zeros_like(h_arr, dtype=float)
-        H_running = 0.0
-        prev_t = None
-        prev_h_g = 0.0
-        for i in post_idx:
-            ti = float(t_r[i])
-            if prev_t is not None:
-                dt_steps = int(max(1, round(ti - prev_t)))
-                H_running += prev_h_g * float(dt_steps)
-            H[i] = H_running
-            prev_t = ti
-            prev_h_g = float(k_val) * safe_exp(gamma * ti)
-        return H
+    H_gom_full = k_fixed * unit_start
 
-    H_gom_full = _build_H_gom_discrete(k_fixed)
+    # A fixed positive multiplier of every residual leaves the least-squares
+    # minimizer unchanged; use dimensionless residuals for the solver only.
+    def _solver_scale(observations):
+        return max(float(np.mean(np.abs(observations))), 1e-12)
 
     def _fit_theta(mask_bool, theta_start, Delta=None):
         idx = np.where(mask_bool)[0]
         if idx.size < 3:
             return np.nan, np.nan, np.nan, np.nan, False
         h_local = h_arr[idx]
-        t_local = t_r[idx]
+        residual_scale = _solver_scale(h_local)
+        week_local = k_fixed * unit_week[idx]
         if Delta is None:
             H_eff_local = H_gom_full[idx]
         else:
@@ -1350,9 +1369,8 @@ def fit_theta0_gompertz(
             th = float(params[0])
             if (not np.isfinite(th)) or th < 0.0:
                 return np.ones_like(h_local, dtype=float) * 1e6
-            den = np.where(1.0 + th * H_eff_local > EPS, 1.0 + th * H_eff_local, EPS)
-            pred_local = k_fixed * np.exp(gamma * t_local) / den
-            return h_local - pred_local
+            pred_local = weekly_gamma_hazard(H_eff_local, week_local, th)
+            return (h_local - pred_local) / residual_scale
 
         res = least_squares(
             _res,
@@ -1364,33 +1382,36 @@ def fit_theta0_gompertz(
             gtol=1e-14,
         )
         th_hat = float(res.x[0])
-        den = np.where(1.0 + th_hat * H_eff_local > EPS, 1.0 + th_hat * H_eff_local, EPS)
-        pred_local = k_fixed * np.exp(gamma * t_local) / den
+        pred_local = weekly_gamma_hazard(H_eff_local, week_local, th_hat)
         resid_local = h_local - pred_local
         rmse_local = float(np.sqrt(np.mean(resid_local**2))) if resid_local.size else np.nan
         rel_local = float(np.sqrt(np.mean(((h_local - pred_local) / (h_local + 1e-12)) ** 2))) if resid_local.size else np.nan
         max_abs_local = float(np.nanmax(np.abs(resid_local))) if resid_local.size else np.nan
         return th_hat, rmse_local, rel_local, max_abs_local, bool(res.success)
 
-    # Step 2: initial theta from first quiet window only (fixed k).
     try:
-        theta_seed, _, _, _, seed_ok = _fit_theta(first_quiet_mask, theta0_init, Delta=None)
-    except Exception as e:
-        return _fail(k_fixed, f"seed_fit_exception: {e}", int(first_idx.size))
-    if (not seed_ok) or (not np.isfinite(theta_seed)):
+        theta_seed, _, _, _, seed_ok = _fit_theta(first_quiet_mask, theta0_init)
+    except (ValueError, ArithmeticError) as error:
+        return _fail(k_fixed, f"seed_fit_exception: {error}", int(first_idx.size))
+    if not seed_ok or not np.isfinite(theta_seed):
         return _fail(k_fixed, "seed_fit_failed", int(first_idx.size))
     theta = float(theta_seed)
+    seed_theta_hit_bound = theta >= theta0_max * .999
+    seed_baseline_hit_bound = bool(k_fixed <= 1e-8 * 1.001 or k_fixed >= .1 * .999)
+    gap_seed_status = "bounded_seed" if seed_theta_hit_bound or seed_baseline_hit_bound else "ok"
 
-    # Derive gap-end boundaries from quiet-window gaps: t_gap_end = start(next_quiet)-1 index.
-    gap_end_idx = []
-    for i in range(len(segments) - 1):
-        next_start = int(segments[i + 1][0])
-        t_gap_end = int(next_start - 1)
-        if t_gap_end >= int(segments[i][1]) and t_gap_end < len(h_arr):
-            gap_end_idx.append(t_gap_end)
+    # The reconstructed totals are start-of-week values. At quiet-window
+    # re-entry they include the full preceding gap and exclude the new week.
+    # Re-entry geometry uses every modeled baseline bin, including anchors.
+    # Quiet-only segments above remain the seed and eligibility definition.
+    modeled_idx = np.flatnonzero(fit_mask_theta)
+    reentry_indices = [int(right) for left, right in zip(modeled_idx[:-1], modeled_idx[1:])
+                       if right > left + 1]
+    if account_entry and modeled_idx[0] > post_idx[0]:
+        reentry_indices.insert(0, int(modeled_idx[0]))
 
     h_fit = h_arr[fit_mask_theta]
-    t_fit = t_r[fit_mask_theta]
+    week_fit = k_fixed * unit_week[fit_mask_theta]
     n_fit = int(h_fit.size)
 
     if n_fit < 3:
@@ -1401,6 +1422,7 @@ def fit_theta0_gompertz(
     delta_negative = False
     delta_raw_values = []
     delta_applied_values = []
+    gap_first_pass = None
     history = []
     converged = False
     theta0_init_fitted = float(theta_seed)
@@ -1431,13 +1453,13 @@ def fit_theta0_gompertz(
             if np.isfinite(h_obs_first4_mean) and np.isfinite(h_obs_last4_mean) and abs(h_obs_last4_mean) > EPS:
                 h_obs_first4_vs_last4_ratio = float(h_obs_first4_mean / h_obs_last4_mean)
 
-            first4_scale = np.exp(gamma * t_r[first4_idx])
+            first4_scale = unit_week[first4_idx]
             first4_terms = h_arr[first4_idx] / np.where(first4_scale > EPS, first4_scale, EPS)
             first4_terms = first4_terms[np.isfinite(first4_terms)]
             if first4_terms.size == 4:
                 k_hat_first4 = float(np.average(first4_terms))
 
-            last4_scale = np.exp(gamma * t_r[last4_idx])
+            last4_scale = unit_week[last4_idx]
             last4_terms = h_arr[last4_idx] / np.where(last4_scale > EPS, last4_scale, EPS)
             last4_terms = last4_terms[np.isfinite(last4_terms)]
             if last4_terms.size == 4:
@@ -1453,16 +1475,28 @@ def fit_theta0_gompertz(
         for i in post_idx:
             H0_eff[i] = H_running
             hi = float(h_arr[i]) if np.isfinite(h_arr[i]) else 0.0
-            h0_i = hi * (1.0 + theta * H_running)
+            h0_i = (1.0 + theta * H_running) * (np.expm1(theta * hi) / theta if theta != 0 else hi)
             H_running += max(h0_i, 0.0)
 
+        # Separate diagnostic: signed changes in the raw cumulative offset
+        # at first pass, before the nonnegative constraint is applied.
+        if _iter == 0:
+            raw_offsets = np.asarray([H0_eff[start] - k_fixed * unit_start[start] for start in reentry_indices], float)
+            signed = np.diff(raw_offsets, prepend=0.)
+            gap_first_pass = [(float(t_r[start]), float(v)) for start, v in zip(reentry_indices, signed)] if gap_seed_status=="ok" or not reentry_indices else [(float(t_r[start]), np.nan) for start in reentry_indices]
+            if marked_wave_mask is not None:
+                previous_fitted = {right: left for left, right in zip(modeled_idx[:-1], modeled_idx[1:])}
+                gap_first_pass = [
+                    item for start, item in zip(reentry_indices, gap_first_pass)
+                    if not np.any(marked_wave_mask[previous_fitted.get(start, post_idx[0] - 1) + 1:start])
+                ]
         # 3b: compute incremental deltas at each gap end.
         deltas = []
         delta_raw_iter = []
         cumulative_prev = 0.0
         iteration_neg_preclamp = False
-        for gidx in gap_end_idx:
-            cumulative_i = float(H0_eff[gidx] - H_gom_full[gidx])
+        for start in reentry_indices:
+            cumulative_i = float(H0_eff[start] - H_gom_full[start])
             delta_i_raw = cumulative_i - cumulative_prev
             delta_raw_iter.append(float(delta_i_raw))
             if delta_i_raw <= 0.0:
@@ -1471,93 +1505,21 @@ def fit_theta0_gompertz(
             else:
                 delta_i = float(delta_i_raw)
             deltas.append(delta_i)
-            cumulative_prev = cumulative_i
+            cumulative_prev += delta_i
 
-        # Persist first-pass raw/apply diagnostics before any early return branch.
-        if _iter == 0:
-            delta_raw_values = [float(x) for x in delta_raw_iter]
-            delta_applied_values = [float(x) for x in deltas]
-            delta_negative = bool(any(x <= 0.0 for x in delta_raw_values))
-        else:
-            delta_raw_values = [float(x) for x in delta_raw_iter]
-            delta_applied_values = [float(x) for x in deltas]
-            delta_negative = bool(delta_negative or any(x <= 0.0 for x in delta_raw_iter))
+        delta_raw_values = delta_raw_iter.copy()
+        delta_applied_values = deltas.copy()
+        delta_negative = delta_negative or iteration_neg_preclamp
 
         if iteration_neg_preclamp:
-            if _iter == 0:
-                # Weak/ambiguous frailty signal on first pass: apply zero-theta and exit.
-                insufficient_signal = True
-                fit_mask_out = fit_mask_theta.copy()
-                n_fit_out = int(np.count_nonzero(fit_mask_out))
-                theta0_raw = float(theta) if np.isfinite(theta) else np.nan
-                return (k_fixed, 0.0), {
-                    "success": True,
-                    "n_obs": n_fit_out,
-                    "n_fit": n_fit_out,
-                    "rmse_hazard": np.nan,
-                    "fit_residual_max": np.nan,
-                    "relRMSE_hazard_fit": np.nan,
-                    "status": "insufficient_signal",
-                    "message": "INSUFFICIENT_SIGNAL: negative delta on first reconstruction pass; applied theta=0.0",
-                    "fit_mask_theta": fit_mask_out,
-                    "anchor_only": False,
-                    "k_hat": k_fixed,
-                    "theta0_raw": theta0_raw,
-                    "identifiability_flag": False,
-                    "delta_negative_clamped": False,
-                    "insufficient_signal": True,
-                    "insufficient_deaths": False,
-                    "bad_fit": False,
-                    "theta_hit_bound": False,
-                    "delta_negative": delta_negative,
-                    "delta_raw_values": [float(x) for x in delta_raw_values],
-                    "delta_applied_values": [float(x) for x in delta_applied_values],
-                    "theta0_init": theta0_init_fitted,
-                    "total_quiet_deaths": float(total_quiet_deaths) if np.isfinite(total_quiet_deaths) else np.nan,
-                    "min_quiet_deaths": int(min_quiet_deaths),
-                    "n_quiet_bins": n_quiet_bins,
-                    "n_quiet_bins_prewave": n_quiet_bins_prewave,
-                    "h_obs_quiet_slope": h_obs_quiet_slope,
-                    "h_obs_first4_mean": h_obs_first4_mean,
-                    "h_obs_last4_mean": h_obs_last4_mean,
-                    "h_obs_first4_vs_last4_ratio": h_obs_first4_vs_last4_ratio,
-                    "quiet_window_duration_weeks": quiet_window_duration_weeks,
-                    "k_hat_first4": k_hat_first4,
-                    "k_hat_last4": k_hat_last4,
-                    "quiet_window_start": win_start,
-                    "quiet_window_end": win_end,
-                    "n_iterations": 0,
-                    "n_iter": 0,
-                }
             delta_negative_clamped = True
 
         Delta = np.zeros_like(h_arr, dtype=float)
-        for gidx, di in zip(gap_end_idx, deltas):
-            start_idx = int(gidx + 1)
-            if start_idx < len(Delta):
-                Delta[start_idx:] += float(di)
-
-        # 3c: refit theta on all quiet windows with fixed k and accumulated Delta.
-        H_eff_fit = H_gom_full[fit_mask_theta] + Delta[fit_mask_theta]
-
-        def _residual_theta(params):
-            th = float(params[0])
-            if (not np.isfinite(th)) or th < 0.0:
-                return np.ones_like(h_fit, dtype=float) * 1e6
-            den = np.where(1.0 + th * H_eff_fit > EPS, 1.0 + th * H_eff_fit, EPS)
-            pred = k_fixed * np.exp(gamma * t_fit) / den
-            return h_fit - pred
+        for start, di in zip(reentry_indices, deltas):
+            Delta[start:] += float(di)
 
         try:
-            r = least_squares(
-                _residual_theta,
-                x0=[min(max(theta, 0.0), theta0_max)],
-                bounds=([0.0], [theta0_max]),
-                method="trf",
-                ftol=1e-14,
-                xtol=1e-14,
-                gtol=1e-14,
-            )
+            theta_new, _, _, _, fit_ok = _fit_theta(fit_mask_theta, theta, Delta)
         except Exception as e:
             return (k_fixed, np.nan), {
                 "success": False,
@@ -1599,37 +1561,42 @@ def fit_theta0_gompertz(
                 "n_iter": len(history),
             }
 
-        theta_new = float(r.x[0])
+        if not fit_ok or not np.isfinite(theta_new):
+            return _fail(k_fixed, "fixed_rate_refit_failed", n_fit)
         history.append(theta_new)
         if abs(theta_new - theta) < convergence_tol:
-            theta = theta_new
             converged = True
+            theta = theta_new
             break
         theta = theta_new
 
-    # Final diagnostics at converged theta.
+    # Final diagnostics at the last theta estimate.
     H_eff_final = H_gom_full[fit_mask_theta]
-    if gap_end_idx:
-        # Rebuild final Delta once at converged theta for RMSE diagnostics.
+    if reentry_indices:
+        # Rebuild final Delta at the last theta estimate for RMSE diagnostics.
         H0_eff = np.zeros_like(h_arr, dtype=float)
         H_running = 0.0
         for i in post_idx:
             H0_eff[i] = H_running
             hi = float(h_arr[i]) if np.isfinite(h_arr[i]) else 0.0
-            H_running += max(hi * (1.0 + theta * H_running), 0.0)
+            H_running += max((1.0 + theta * H_running) * (np.expm1(theta * hi) / theta if theta != 0 else hi), 0.0)
         cumulative_prev = 0.0
         Delta = np.zeros_like(h_arr, dtype=float)
-        for gidx in gap_end_idx:
-            cumulative_i = float(H0_eff[gidx] - H_gom_full[gidx])
+        delta_raw_values = []
+        delta_applied_values = []
+        for start in reentry_indices:
+            cumulative_i = float(H0_eff[start] - H_gom_full[start])
             delta_i_raw = cumulative_i - cumulative_prev
             di = float(max(delta_i_raw, 0.0))
-            cumulative_prev = cumulative_i
-            if gidx + 1 < len(Delta):
-                Delta[gidx + 1:] += di
+            delta_raw_values.append(float(delta_i_raw))
+            delta_applied_values.append(di)
+            cumulative_prev += di
+            Delta[start:] += di
+        delta_negative = any(x <= 0.0 for x in delta_raw_values)
+        delta_negative_clamped = delta_negative
         H_eff_final = H_gom_full[fit_mask_theta] + Delta[fit_mask_theta]
 
-    den = np.where(1.0 + theta * H_eff_final > EPS, 1.0 + theta * H_eff_final, EPS)
-    pred = k_fixed * np.exp(gamma * t_fit) / den
+    pred = weekly_gamma_hazard(H_eff_final, week_fit, theta)
     resid = h_fit - pred
     rmse_h = float(np.sqrt(np.mean(resid**2))) if resid.size else np.nan
     fit_resid_max = float(np.nanmax(np.abs(resid))) if resid.size else np.nan
@@ -1644,72 +1611,32 @@ def fit_theta0_gompertz(
         quiet_hspan = np.nan
     identifiability_flag = bool((n_fit < 6) or (np.isfinite(quiet_hspan) and quiet_hspan < 1e-4))
 
-    status = "ok"
-    if identifiability_flag:
-        status = "weak_identifiability"
     success = bool(np.isfinite(theta) and converged)
+    status = "ok"
+    if not converged:
+        status = "iteration_limit"
+    elif identifiability_flag:
+        status = "weak_identifiability"
 
     theta0_raw = float(theta) if np.isfinite(theta) else np.nan
     theta_hit_bound = bool(np.isfinite(theta0_raw) and theta0_raw >= (theta0_max * 0.999))
     if theta_hit_bound:
-        insufficient_signal = True
+        insufficient_signal = False
         fit_mask_out = fit_mask_theta.copy()
         n_fit_out = int(np.count_nonzero(fit_mask_out))
-        return (k_fixed, 0.0), {
-            "success": True,
+        return (k_fixed, theta0_raw), {
+            "success": success,
             "n_obs": n_fit_out,
             "n_fit": n_fit_out,
             "rmse_hazard": rmse_h,
             "fit_residual_max": fit_resid_max,
             "relRMSE_hazard_fit": rel_rmse,
-            "status": "insufficient_signal",
-            "message": "INSUFFICIENT_SIGNAL: theta0_raw reached upper bound; applied theta=0.0",
-            "fit_mask_theta": fit_mask_out,
-            "anchor_only": False,
-            "k_hat": k_fixed,
-            "theta0_raw": theta0_raw,
-            "identifiability_flag": identifiability_flag,
-            "delta_negative_clamped": delta_negative_clamped,
-            "insufficient_signal": True,
-            "insufficient_deaths": False,
-            "bad_fit": False,
-            "theta_hit_bound": True,
-            "delta_negative": delta_negative,
-            "delta_raw_values": [float(x) for x in delta_raw_values],
-            "delta_applied_values": [float(x) for x in delta_applied_values],
-            "theta0_init": theta0_init_fitted,
-            "total_quiet_deaths": float(total_quiet_deaths) if np.isfinite(total_quiet_deaths) else np.nan,
-            "min_quiet_deaths": int(min_quiet_deaths),
-            "n_quiet_bins": n_quiet_bins,
-            "n_quiet_bins_prewave": n_quiet_bins_prewave,
-            "h_obs_quiet_slope": h_obs_quiet_slope,
-            "h_obs_first4_mean": h_obs_first4_mean,
-            "h_obs_last4_mean": h_obs_last4_mean,
-            "h_obs_first4_vs_last4_ratio": h_obs_first4_vs_last4_ratio,
-            "quiet_window_duration_weeks": quiet_window_duration_weeks,
-            "k_hat_first4": k_hat_first4,
-            "k_hat_last4": k_hat_last4,
-            "quiet_window_start": win_start,
-            "quiet_window_end": win_end,
-            "n_iterations": len(history),
-            "n_iter": len(history),
-        }
-
-    if np.isfinite(rel_rmse) and rel_rmse > float(bad_fit_relrmse_threshold):
-        insufficient_signal = True
-        fit_mask_out = fit_mask_theta.copy()
-        n_fit_out = int(np.count_nonzero(fit_mask_out))
-        return (k_fixed, 0.0), {
-            "success": True,
-            "n_obs": n_fit_out,
-            "n_fit": n_fit_out,
-            "rmse_hazard": rmse_h,
-            "fit_residual_max": fit_resid_max,
-            "relRMSE_hazard_fit": rel_rmse,
-            "status": "insufficient_signal",
+            "fitted_weekly_hazard": pred.copy(),
+            "legacy_relative_error_flag": bool(np.isfinite(rel_rmse) and rel_rmse > bad_fit_relrmse_threshold),
+            "status": "theta_upper_bound" if success else status,
             "message": (
-                f"INSUFFICIENT_SIGNAL: BAD_FIT relRMSE_hazard_fit={rel_rmse:.6g} "
-                f"> threshold={bad_fit_relrmse_threshold:.6g}; applied theta=0.0"
+                "THETA_UPPER_BOUND: fitted variance near numerical ceiling; retained constrained estimate"
+                if success else f"{status} after {len(history)} iterations; last estimate near numerical ceiling"
             ),
             "fit_mask_theta": fit_mask_out,
             "anchor_only": False,
@@ -1717,11 +1644,15 @@ def fit_theta0_gompertz(
             "theta0_raw": theta0_raw,
             "identifiability_flag": identifiability_flag,
             "delta_negative_clamped": delta_negative_clamped,
-            "insufficient_signal": True,
+            "insufficient_signal": False,
             "insufficient_deaths": False,
-            "bad_fit": True,
-            "theta_hit_bound": False,
+            "bad_fit": False,
+            "theta_hit_bound": True,
             "delta_negative": delta_negative,
+            "gap_first_pass": gap_first_pass,
+        "gap_seed_status": gap_seed_status,
+        "seed_theta_hit_bound": seed_theta_hit_bound,
+        "seed_baseline_hit_bound": seed_baseline_hit_bound,
             "delta_raw_values": [float(x) for x in delta_raw_values],
             "delta_applied_values": [float(x) for x in delta_applied_values],
             "theta0_init": theta0_init_fitted,
@@ -1742,7 +1673,7 @@ def fit_theta0_gompertz(
             "n_iter": len(history),
         }
 
-    message = status
+    message = f"{status} after {len(history)} iterations" if not converged else status
     if delta_negative_clamped:
         message += " | delta_negative_clamped"
 
@@ -1753,6 +1684,8 @@ def fit_theta0_gompertz(
         "rmse_hazard": rmse_h,
         "fit_residual_max": fit_resid_max,
         "relRMSE_hazard_fit": rel_rmse,
+        "legacy_relative_error_flag": bool(np.isfinite(rel_rmse) and rel_rmse > bad_fit_relrmse_threshold),
+        "fitted_weekly_hazard": pred.copy(),
         "status": status,
         "message": message,
         "fit_mask_theta": fit_mask_theta.copy(),
@@ -1766,6 +1699,10 @@ def fit_theta0_gompertz(
         "bad_fit": False,
         "theta_hit_bound": False,
         "delta_negative": delta_negative,
+        "gap_first_pass": gap_first_pass,
+        "gap_seed_status": gap_seed_status,
+        "seed_theta_hit_bound": seed_theta_hit_bound,
+        "seed_baseline_hit_bound": seed_baseline_hit_bound,
         "delta_raw_values": [float(x) for x in delta_raw_values],
         "delta_applied_values": [float(x) for x in delta_applied_values],
         "theta0_init": theta0_init_fitted,
@@ -1822,7 +1759,7 @@ def _load_dataset_dose_pairs_config():
         "gamma_per_week": 0.085 / 52.0,
         "k_anchor_tolerance": 0.20,
         "convergence_tol": 1e-8,
-        "max_iterations": 25,
+        "max_iterations": DEFAULT_GOMPERTZ_MAX_ITERATIONS,
     }
     _dataset_name = os.environ.get('DATASET', 'Czech')
     # Resolve path relative to script location to handle different execution contexts
@@ -1831,6 +1768,11 @@ def _load_dataset_dose_pairs_config():
         os.path.join(_script_dir, '..', 'data', _dataset_name, f'{_dataset_name}.yaml'),  # From code/ directory
         os.path.join(_script_dir, '..', '..', 'data', _dataset_name, f'{_dataset_name}.yaml'),  # From root if script moved
     ]
+    # The selectable review edition lives below the repository's data directory.
+    for parent in Path(_script_dir).parents:
+        if (parent / ".git").exists():
+            _dataset_yaml_paths.append(parent / "data" / _dataset_name / f"{_dataset_name}.yaml")
+            break
     _dataset_yaml_path = None
     for _path in _dataset_yaml_paths:
         _abs_path = os.path.abspath(_path)
@@ -1945,9 +1887,9 @@ def _load_dataset_dose_pairs_config():
                 # Preferred schema:
                 #   time_varying_theta:
                 #     min_quiet_deaths: 30
-                #     degenerate_theta_max: 100
+                #     degenerate_theta_max: 500
                 #     degenerate_fit:
-                #       theta0_max: 100
+                #       theta0_max: 500
                 #       action: set_zero
                 _theta_degen_cfg = {}
                 _tv_theta_cfg = _dataset_config.get("time_varying_theta", {})
@@ -2145,7 +2087,7 @@ def get_covid_correction_config():
         return None
     start_str = _DATASET_COVID_CORRECTION_CACHE.get("startDate")
     end_str = _DATASET_COVID_CORRECTION_CACHE.get("endDate")
-    correction_mode = str(_DATASET_COVID_CORRECTION_CACHE.get("mode", "identified_only")).strip()
+    correction_mode = str(os.environ.get("KCOR_NPH_MODE") or _DATASET_COVID_CORRECTION_CACHE.get("mode", "identified_only")).strip()
     neutralization = str(
         _DATASET_COVID_CORRECTION_CACHE.get("neutralization", "symmetric_all_cohorts")
     ).strip()
@@ -2187,6 +2129,8 @@ def get_covid_correction_config():
                 alpha_source = "forced_alpha"
     else:
         raise ValueError(f"Unsupported NPH_correction.mode: {correction_mode!r}")
+    if apply_alpha is not None and start_dt > end_dt:
+        raise ValueError(f"NPH_correction.startDate ({start_str}) must be on or before endDate ({end_str})")
     return {
         "start_dt": start_dt,
         "end_dt": end_dt,
@@ -2216,7 +2160,7 @@ def get_theta_degenerate_fit_config():
     cfg = _DATASET_THETA_DEGENERATE_CFG_CACHE or {}
     out = {
         "min_quiet_deaths": 30,
-        "theta0_max": 100.0,
+        "theta0_max": 500.0,
         "bad_fit_relrmse_threshold": 1e5,
         "action": "set_zero",
     }
@@ -2256,7 +2200,7 @@ def get_gompertz_theta_fit_config():
         "gamma_per_week": 0.085 / 52.0,
         "k_anchor_tolerance": 0.20,
         "convergence_tol": 1e-8,
-        "max_iterations": 25,
+        "max_iterations": DEFAULT_GOMPERTZ_MAX_ITERATIONS,
     }
     return {
         "gamma_per_year": float(cfg["gamma_per_year"]),
@@ -2280,7 +2224,7 @@ def _apply_theta_degenerate_guard(theta_hat, cfg):
     if not np.isfinite(theta_hat):
         return theta_eff, flagged, reason
 
-    theta0_max = float(cfg.get("theta0_max", 100.0))
+    theta0_max = float(cfg.get("theta0_max", 500.0))
     action = str(cfg.get("action", "set_zero")).strip().lower()
     if bool(theta_hat > theta0_max):
         flagged = True
@@ -2478,7 +2422,47 @@ def apply_covid_correction_in_place(df, covid_cfg, kcor6_params_map=None, sheet_
     if adjusted_any:
         df["hazard_raw"] = np.clip(df["hazard_raw"], 0.0, None)
 
-def apply_nph_correction_post_inversion(
+def post_wave_baseline_increases(observed_increases, theta, alpha, baseline_end, wave_end):
+    """Invert conditional survival from wave exit, with the exit exposures fixed.
+
+    Inputs and outputs are cumulative increases since the end of the wave.
+    Baseline selection tilts the starting gamma law by a scale factor
+    1/(1+theta*B). Integrate the remaining wave term against that gamma law.
+    """
+    observed = np.asarray(observed_increases, dtype=float)
+    if theta < KCOR6_THETA_EPS:
+        return observed.copy()
+    exit_scale = 1.0 + theta * baseline_end
+    if wave_end == 0.0 or alpha == 1.0:
+        return (exit_scale + theta * wave_end) * np.expm1(theta * observed) / theta
+
+    # Use the same accuracy-controlled integral as the fit and weekly inverse.
+    wave_log = _survivor_module().wave_log_survival
+
+    def wave_log_survival(baseline):
+        return wave_log(baseline, wave_end, theta, alpha)
+
+    log_wave_exit = wave_log_survival(baseline_end)
+
+    def observed_gain(increase):
+        gamma_gain = np.log1p(theta * increase / exit_scale) / theta
+        return gamma_gain + log_wave_exit - wave_log_survival(baseline_end + increase)
+
+    result = np.zeros_like(observed)
+    previous = 0.0
+    for i, target in enumerate(observed):
+        if target > 0 and (i == 0 or target != observed[i - 1]):
+            upper = max(previous * 2, exit_scale * target, 1e-10)
+            while observed_gain(upper) < target:
+                upper *= 2
+                if not np.isfinite(upper):
+                    raise ArithmeticError("Could not bracket the post-wave baseline increase")
+            previous = brentq(lambda x: observed_gain(x) - target, 0.0, upper, xtol=1e-14)
+        result[i] = previous
+    return result
+
+
+def _apply_nph_identity_or_fallback(
     H0,
     t_vals,
     dates,
@@ -2489,6 +2473,7 @@ def apply_nph_correction_post_inversion(
     k_hat,
     gamma_per_week,
     t_rebased=None,
+    observed_cumhaz=None,
 ):
     """Apply NPH alpha correction to frailty-neutral cumulative hazard H0(t).
 
@@ -2497,14 +2482,16 @@ def apply_nph_correction_post_inversion(
     using the cohort's fitted Gompertz baseline path as the wave-excess reference.
 
     The correction divides only the strictly positive wave excess above the Gompertz
-    baseline by the frailty-depletion factor F_d(t, alpha).  Points where H0 is at or
+    baseline by a divisor on the inverted scale. At the first modeled wave week
+    this is the opening survivor alpha moment divided by the opening survivor
+    mean, assuming baseline-only selection up to entry. Points where H0 is at or
     below the baseline (delta <= 0) are left unchanged (H_corr = H0 there), since
     negative delta is a valid signal that H0 is below the baseline and should not be
     corrected.
 
-    The H_ref path is anchored to H0 at the first wave point (H_ref[i0] = H0[i0]),
-    ensuring continuity at wave entry, then accumulates forward using the Gompertz
-    per-week hazard h_base(t) = k_hat * exp(gamma_per_week * t_rebased).
+    The H_ref path starts at the cumulative hazard before the first modeled wave
+    week (zero at the origin) and includes that week's and each following week's Gompertz
+    baseline integrated over the full week, using the same growth factor as the fitter.
 
     Parameters
     ----------
@@ -2529,9 +2516,11 @@ def apply_nph_correction_post_inversion(
     t_rebased : np.ndarray or None
         t - DYNAMIC_HVE_SKIP_WEEKS; derived from t_vals if None.
 
-    After the last in-window date, the returned cumulative path continues as
-    H0 plus a constant offset chosen so the level matches at that week (no
-    artificial step in differenced weekly hazards).
+    observed_cumhaz : np.ndarray or None
+        Observed cumulative hazard before gamma inversion. The production path
+        supplies it directly. When omitted, recover it from H0 on its model scale.
+    After wave exit the existing baseline and attributed wave hazard define the
+    survivor distribution. Invert subsequent survival relative to that boundary.
 
     Returns
     -------
@@ -2540,7 +2529,7 @@ def apply_nph_correction_post_inversion(
     diagnostics : dict
         Keys: correction_mode, max_abs_change, wave_points, corrected_points,
         skipped_nonpositive_excess, f_min, f_max, any_nonmonotone_fixed,
-        post_wave_level_shift (constant added to H0 after last in-window week).
+        post_wave_level_shift (level difference at exit), post_wave_exposure.
     """
     diag = {
         "correction_mode": "forced_alpha",
@@ -2552,6 +2541,7 @@ def apply_nph_correction_post_inversion(
         "f_max": float("nan"),
         "any_nonmonotone_fixed": False,
         "post_wave_level_shift": 0.0,
+        "post_wave_exposure": 0.0,
     }
 
     # Guard: identity shortcut
@@ -2574,7 +2564,13 @@ def apply_nph_correction_post_inversion(
     start_np = np.datetime64(start_dt, "ns")
     end_np = np.datetime64(end_dt, "ns")
     dates_arr = np.asarray(dates, dtype="datetime64[ns]")
-    wave_mask = (dates_arr >= start_np) & (dates_arr <= end_np)
+    # t_rebased
+    if t_rebased is None:
+        t_reb = t_vals - float(DYNAMIC_HVE_SKIP_WEEKS)
+    else:
+        t_reb = np.asarray(t_rebased, dtype=float)
+
+    wave_mask = (dates_arr >= start_np) & (dates_arr <= end_np) & (t_reb >= 0)
     wave_indices = np.where(wave_mask)[0]
     diag["wave_points"] = int(wave_indices.size)
 
@@ -2582,15 +2578,18 @@ def apply_nph_correction_post_inversion(
         diag["correction_mode"] = "no_wave_points"
         return H0.copy(), diag
 
-    # t_rebased
-    if t_rebased is None:
-        t_reb = t_vals - float(DYNAMIC_HVE_SKIP_WEEKS)
-    else:
-        t_reb = np.asarray(t_rebased, dtype=float)
-
-    # F_d values: theta_t propagated from H0, then gamma_moment_alpha
+    i0 = int(wave_indices[0])
+    # H0 contains end-of-week totals. The first wave week's deaths have not
+    # selected the survivors present at its opening.
+    opening_total = H0[i0 - 1] if i0 > 0 else 0.0
+    entry_mean, entry_moment = _wave_entry_moments(float(theta_applied), opening_total, alpha)
+    # Later weeks retain the existing empirical factor. At entry, ordinary
+    # gamma inversion scales observed hazard increments by 1 / entry_mean.
     theta_t = propagate_theta(float(theta_applied), H0)
     f_vals = gamma_moment_alpha(theta_t, alpha)
+    f_vals[i0] = entry_moment / entry_mean
+    diag["entry_survivor_mean"] = float(entry_mean)
+    diag["entry_survivor_moment"] = float(entry_moment)
 
     f_wave = f_vals[wave_mask]
     finite_f = f_wave[np.isfinite(f_wave) & (f_wave > EPS)]
@@ -2599,12 +2598,10 @@ def apply_nph_correction_post_inversion(
         diag["f_max"] = float(finite_f.max())
 
     # Gompertz baseline path H_ref (only computed over wave window)
-    h_base = k_hat * safe_exp(gamma_per_week * t_reb)
+    h_base = k_hat * safe_exp(gamma_per_week * t_reb) * _gompertz_week_factor(gamma_per_week)
     H_ref = np.full(n, np.nan, dtype=float)
 
-    i0 = int(wave_indices[0])
-    # Anchor H_ref to H0 at wave entry for continuity (delta[i0] = 0 by construction)
-    H_ref[i0] = H0[i0]
+    H_ref[i0] = opening_total + h_base[i0]
     for i in wave_indices[1:]:
         H_ref[i] = H_ref[i - 1] + h_base[i]
 
@@ -2634,18 +2631,24 @@ def apply_nph_correction_post_inversion(
         diag["any_nonmonotone_fixed"] = True
     H_corr = H_corr_mono
 
-    # Post-window level continuity: outside the date window we do not rescale wave
-    # excess, but leaving H_corr == H0 on the tail makes diff(H_corr) deposit the
-    # entire in-window level gap into the first post-window increment. Shift the
-    # tail by a constant so H_corr matches at the last in-window week and weekly
-    # increments after that match uncorrected H0 (§2.7.3, paper).
+    # Keep the terminal wave attribution from the in-window calculation. The
+    # cumulative maximum is a display/monotonicity repair, not wave exposure.
     i_end = int(wave_indices[-1])
-    tail_offset = 0.0
-    if i_end < n - 1:
-        tail_offset = float(H_corr[i_end] - H0[i_end])
-        if tail_offset != 0.0:
-            H_corr[i_end + 1 :] = np.asarray(H0[i_end + 1 :], dtype=float) + tail_offset
-    diag["post_wave_level_shift"] = tail_offset
+    wave_end = float(delta[i_end] / f_vals[i_end]) if valid[i_end] else 0.0
+    diag["post_wave_exposure"] = wave_end
+    diag["post_wave_level_shift"] = float(H_corr[i_end] - H0[i_end])
+    if i_end + 1 < n:
+        tail = slice(i_end + 1, None)
+        if wave_end == 0.0 or theta_applied < KCOR6_THETA_EPS:
+            increases = H0[tail] - H0[i_end]
+        else:
+            if observed_cumhaz is None:
+                observed_cumhaz = np.log1p(theta_applied * H0) / theta_applied
+            H_obs = np.asarray(observed_cumhaz, dtype=float)
+            increases = post_wave_baseline_increases(
+                H_obs[tail] - H_obs[i_end], theta_applied, alpha, H_ref[i_end], wave_end
+            )
+        H_corr[tail] = H_corr[i_end] + increases
 
     diag["max_abs_change"] = float(np.max(np.abs(H_corr - H0)))
 
@@ -3507,7 +3510,7 @@ def compute_slope6_normalization(df, baseline_window, enrollment_date_str, dual_
                 "PT": "sum"
             }).reset_index()
             all_ages_agg["MR"] = np.where(all_ages_agg["PT"] > 0,
-                                          all_ages_agg["Dead"] / (all_ages_agg["PT"] + EPS),
+                                          all_ages_agg["Dead"] / all_ages_agg["PT"],
                                           np.nan)
             all_ages_agg["hazard"] = hazard_from_mr(all_ages_agg["MR"])
             all_ages_agg = all_ages_agg.sort_values(["Dose", "DateDied"])
@@ -4197,17 +4200,219 @@ def _parse_enrollment_date(enrollment_date_str):
     year = int(year_str)
     week = int(week_str)
     
-    # Get first Monday of the year
-    jan1 = datetime(year, 1, 1)
-    # ISO week starts on Monday, so find first Monday
-    days_until_monday = (7 - jan1.weekday()) % 7
-    if days_until_monday == 0 and jan1.weekday() != 0:
-        days_until_monday = 7
-    first_monday = jan1 + timedelta(days=days_until_monday)
-    
-    # Add weeks
-    enrollment_date = first_monday + timedelta(weeks=week-1)
-    return enrollment_date
+    return datetime.fromisocalendar(year, week, 1)
+
+
+def _complete_week_history(t):
+    """The ordered rows must cover every calendar week from enrollment."""
+    t = np.asarray(t, dtype=float)
+    return bool(len(t) and np.array_equal(t, np.arange(len(t), dtype=float)))
+
+
+def _all_age_source_mask(frame, *, missing_only=False):
+    """Use the same explicit population layout for aggregate fit and inversion.
+
+    In a batched Monte Carlo workbook, supplied totals belong to a single
+    replicate (and, for exhaustive disjoint inputs, to a single dose). Select
+    reconstructed components only where an appropriate supplied total is absent.
+    """
+    supplied = frame["YearOfBirth"] == -2
+    layout = os.environ.get("KCOR_BOOTSTRAP_LAYOUT", "disjoint")
+    if layout == "table8":
+        # The 1960 pseudo-birth-year is inclusive of the 1940 and 1950 groups.
+        components = frame["YearOfBirth"] == 1960
+    else:
+        components = (frame["YearOfBirth"] > 0) | (frame["YearOfBirth"] == -1)
+    if MONTE_CARLO_MODE and "mc_id" in frame.columns:
+        from fixed_cohort_history import aggregate_scope
+        groups = [frame["mc_id"]]
+        # Partial component populations cannot substitute for a supplied full
+        # total of another dose. Preserve the ordinary population rule.
+        if layout == "disjoint" and aggregate_scope(layout) == "exhaustive":
+            groups.append(frame["Dose"])
+        has_total = supplied.groupby(groups, sort=False).transform("any")
+        reconstruct = components & ~has_total
+        return reconstruct if missing_only else supplied | reconstruct
+    if supplied.any():
+        return supplied & False if missing_only else supplied
+    return components
+
+
+def _prepare_mc_population(frame, enrollment_date, layout, total_scope, dual_print, sheet):
+    """Validate and select direct aggregate populations before MC display filtering.
+
+    Each replicate has its own source calendar and source coverage. The
+    ordinary source-history and inclusive-total reconciliation rules apply
+    to the original rows, not the display subset. Return one supplied or
+    reconstructed all-ages history per dose, never both.
+    """
+    from fixed_cohort_history import invalid_components, aggregate_reconciliation
+    source_bad, aggregate_bad, available, coverage = {}, {}, {}, {}
+    prepared = []
+    has_id = "mc_id" in frame.columns
+    groups = frame.groupby("mc_id", sort=False) if has_id else [(None, frame)]
+    for draw, raw in groups:
+        raw = raw.copy()
+        totals = raw.YearOfBirth.isin(SPECIAL_AGGREGATE_YOBS)
+        # MC aggregate rows may omit optional stratum metadata; their
+        # inclusive label already identifies those fields as aggregate.
+        for col, inclusive in [("Sex", "O"), ("DCCI", -1)]:
+            if col in raw:
+                raw.loc[totals & raw[col].isna(), col] = inclusive
+        bad = invalid_components(raw, enrollment_date, raw.DateDied.max(), layout)
+        # DateDied is the validated weekly calendar. Compare the optional
+        # separately supplied ISO label before any aggregation: a conflicting
+        # label invalidates the source age/dose, even when its dates and
+        # counts form an otherwise complete history. Retain the rows to
+        # propagate the explicit unavailability to dependent comparisons.
+        canonical_iso = raw.DateDied.dt.strftime("%G-%V")
+        if "ISOweekDied" in raw:
+            supplied_iso = raw.ISOweekDied.astype("string").str.strip().str.extract(
+                r"^(\d{4})[-_](\d{1,2})$")
+            normalized_iso = supplied_iso[0] + "-" + supplied_iso[1].str.zfill(2)
+            discordant = ~normalized_iso.eq(canonical_iso).fillna(False)
+            for key, conflicting in raw.loc[discordant].groupby(["YearOfBirth", "Dose"], sort=False):
+                bad.setdefault(tuple(key), []).append((tuple(key),
+                    "discordant ISOweekDied and DateDied (%d rows)" % len(conflicting)))
+        raw["ISOweekDied"] = canonical_iso
+        bad_totals = {}
+        if layout == "disjoint":
+            bad_totals, _ = aggregate_reconciliation(raw, total_scope)
+            if total_scope == "exhaustive":
+                for (age, dose), reasons in list(bad.items()):
+                    if age in SPECIAL_AGGREGATE_YOBS:
+                        continue
+                    for total_age in (-2, -60):
+                        if (total_age == -60 and age < 1960) or not ((raw.YearOfBirth == total_age) & (raw.Dose == dose)).any():
+                            continue
+                        bad_totals.setdefault((total_age, dose), []).extend(reasons)
+            for key, reasons in bad_totals.items():
+                bad.setdefault(key, []).extend(reasons)
+        supplied = raw.YearOfBirth.eq(-2)
+        components = raw[(raw.YearOfBirth > 0) | raw.YearOfBirth.eq(-1)]
+        available[draw] = layout == "disjoint" and total_scope == "partial" and not supplied.any()
+        coverage[draw] = {}
+        if available[draw]:
+            for dose, part in components.groupby("Dose"):
+                ages = sorted(int(a) for a in part.YearOfBirth.unique())
+                opening = part[part.DateDied.eq(pd.Timestamp(enrollment_date))].groupby("YearOfBirth").Alive.sum()
+                zeros = sorted(int(a) for a, n in opening.items() if n == 0)
+                coverage[draw][dose] = (",".join(map(str, ages)) or "none", ",".join(map(str, zeros)) or "none")
+        if MC_INCLUDE_AGGREGATES:
+            if supplied.any():
+                missing = components[~components.Dose.isin(raw.loc[supplied, "Dose"])] if layout == "disjoint" and total_scope == "exhaustive" else components.iloc[:0]
+            else:
+                missing = raw[raw.YearOfBirth.eq(1960)] if layout == "table8" else components
+            if not missing.empty:
+                aggregate = missing.groupby(["Dose", "DateDied"], as_index=False).agg(
+                    ISOweekDied=("ISOweekDied", "first"), Alive=("Alive", "sum"), Dead=("Dead", "sum"))
+                aggregate["YearOfBirth"] = -2
+                if has_id:
+                    aggregate["mc_id"] = draw
+                for (age, dose), reasons in list(bad.items()):
+                    if ((missing.YearOfBirth == age) & (missing.Dose == dose)).any():
+                        bad.setdefault((-2, dose), []).extend(reasons)
+                raw = pd.concat([raw, aggregate], ignore_index=True)
+        prefix = (draw,) if has_id else ()
+        for key, reasons in bad.items():
+            source_bad[prefix + key] = reasons
+            dual_print(f"[WARN] KCOR_SOURCE_HISTORY,EnrollmentDate={sheet},mc_id={draw},yob={key[0]},dose={key[1]},reason={reasons}")
+        for key, reasons in bad_totals.items():
+            aggregate_bad[prefix + key] = reasons
+        prepared.append(raw)
+    return (pd.concat(prepared, ignore_index=True) if prepared else frame, source_bad, aggregate_bad, available, coverage)
+
+
+def _flag_unavailable_normalization(rows, frame, sheet):
+    """Do not report a different contrast by dropping a failed contributor."""
+    if rows.empty or "normalization_status" not in frame:
+        return rows
+    rows = rows.copy()
+    rows["normalization_status"] = "ok"
+    rows["unanchored_normalization_status"] = "ok"
+    rows["unanchored_abnormal_fit"] = rows["abnormal_fit"].astype(object)
+    bad = frame[~frame["normalization_status"].eq("ok")]
+    if bad.empty:
+        return rows
+    rows["abnormal_fit"] = rows["abnormal_fit"].astype(object)
+    group_cols = ["YearOfBirth", "Dose"]
+    mc = "mc_id" in frame.columns and "mc_id" in rows.columns
+    if mc:
+        group_cols = ["mc_id"] + group_cols
+    for key, g in bad.groupby(group_cols, sort=False):
+        draw, yob, dose = key if mc else (None, *key)
+        group = frame[frame["YearOfBirth"] == yob]
+        if mc:
+            group = group[group.mc_id == draw]
+        status_by_date = g.set_index("DateDied")["normalization_status"]
+        for status, dates in status_by_date.groupby(status_by_date):
+            affected = (rows["Dose_num"] == dose) | (rows["Dose_den"] == dose)
+            if status == "risk_set_exhausted" or (status not in ("missing_week_history", "invalid_risk_history", "invalid_aggregate_counts", "invalid_iso_calendar", "normalization_failed") and not (
+                    g.loc[g.normalization_status.eq(status), "t"] <= KCOR_NORMALIZATION_WEEKS_EFFECTIVE).any()):
+                affected &= pd.to_datetime(rows["Date"]).isin(dates.index)
+            if mc:
+                affected &= rows.mc_id == draw
+            direct = rows["YearOfBirth"] == yob
+            # A pooled comparison requires both source dose groups and positive
+            # weight. Do not renormalize over the remaining groups on failure.
+            weights = _asmr_weights_for(sheet,draw)
+            paired = rows["Dose_num"].isin(group.Dose) & rows["Dose_den"].isin(group.Dose)
+            pooled = (rows["YearOfBirth"] == 0) & paired & (yob > 0) & (weights.get(yob, 0.) > 0)
+            affected &= direct | pooled
+            rows.loc[affected, "normalization_status"] = status
+            rows.loc[affected, "abnormal_fit"] = True
+            cols = [c for c in ("KCOR","KCOR_anchored","CI_lower","CI_upper") if c in rows]
+            rows.loc[affected, cols] = np.nan
+            # An unavailable presentation reference does not invalidate an
+            # otherwise supported earlier unanchored hazard ratio.
+            unanchored_affected = affected
+            if status not in ("missing_week_history","invalid_risk_history","invalid_aggregate_counts","invalid_iso_calendar","normalization_failed"):
+                unanchored_affected = affected & pd.to_datetime(rows["Date"]).isin(dates.index)
+            rows.loc[unanchored_affected,"unanchored_normalization_status"] = status
+            rows.loc[unanchored_affected,"unanchored_abnormal_fit"] = True
+            if "KCOR_unanchored" in rows:
+                rows.loc[unanchored_affected,"KCOR_unanchored"] = np.nan
+    return rows
+
+
+def _finite_hazard_ratio(numerator, denominator):
+    """Nonnegative finite ratio; no arbitrary near-zero floor.
+
+    A genuine zero numerator is valid. A positive numerator that overflows
+    or underflows to zero is numerically unavailable, not clipped.
+    """
+    num,den=np.broadcast_arrays(np.asarray(numerator,float),np.asarray(denominator,float))
+    valid=np.isfinite(num)&np.isfinite(den)&(num>=0)&(den>0)
+    with np.errstate(divide="ignore",over="ignore",under="ignore",invalid="ignore"):
+        ratio=np.divide(num,den,out=np.full(num.shape,np.nan),where=valid)
+    ratio=np.where(np.isfinite(ratio)&((ratio>0)|(num==0)),ratio,np.nan)
+    return float(ratio) if ratio.ndim==0 else ratio
+
+
+def _set_kcor_reference(merged):
+    """Keep the two estimands separate, using the actual configured week."""
+    num = merged["CH_num"].to_numpy(float)
+    den = merged["CH_den"].to_numpy(float)
+    raw = _finite_hazard_ratio(num,den)
+    ref = np.flatnonzero((merged["t_num"].to_numpy() == KCOR_NORMALIZATION_WEEKS_EFFECTIVE)
+                         & (merged["t_den"].to_numpy() == KCOR_NORMALIZATION_WEEKS_EFFECTIVE))
+    idx = int(ref[0]) if len(ref) == 1 else None
+    ratio = raw[idx] if idx is not None else np.nan
+    valid = bool(np.isfinite(ratio) and ratio > 0)
+    merged["K_raw"] = raw
+    merged["KCOR_unanchored"] = raw
+    merged["KCOR_anchored"] = _finite_hazard_ratio(raw,ratio) if valid else np.nan
+    merged["KCOR"] = merged["KCOR_anchored"]  # backwards-compatible anchored column
+    merged["anchor_status"] = "ok" if valid else ("missing_reference_week" if idx is None else "undefined_reference_ratio")
+    if valid:
+        # Distinguish a valid reference with an unrepresentable later quotient.
+        raw_range_error=np.isfinite(num)&np.isfinite(den)&(num>0)&(den>0)&~np.isfinite(raw)
+        anchored_range_error=np.isfinite(raw)&(raw>0)&~np.isfinite(merged["KCOR_anchored"].to_numpy(float))
+        merged.loc[raw_range_error|anchored_range_error,"anchor_status"]="numerical_range"
+    merged["anchor_date"] = merged["DateDied"].iloc[idx] if idx is not None else pd.NaT
+    merged["anchor_ratio"] = ratio
+    return idx, valid
+
 
 def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kcor6_params_map=None, iteration_number=None):
     """
@@ -4219,7 +4424,7 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
       - CH = cumsum(-ln(1 - MR_adj)) where MR_adj = MR × exp(-slope × (t - t0))
       - KCOR = (cum_hazard_num / cum_hazard_den), anchored to 1 at week KCOR_NORMALIZATION_WEEKS if available
       - 95% CI uses proper uncertainty propagation: Var[KCOR] = KCOR² * [Var[cumD_num]/cumD_num² + Var[cumD_den]/cumD_den² + Var[baseline_num]/baseline_num² + Var[baseline_den]/baseline_den²]
-      - ASMR pooling uses fixed baseline weights = sum of PT in the first 4 weeks per age (time-invariant).
+      - ASMR pooling uses fixed expected-deaths weights in the first four enrollment weeks.
     """
     out_rows = []
     # Fast access by (age,dose) - in MC mode, also group by mc_id to preserve separate iterations
@@ -4343,23 +4548,7 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
             #         print(f"      Dose {den}: MR={row['MR_den']:.6f}, MR_adj={row['MR_adj_den']:.6f}, CH={row['CH_den']:.6f}, cumD_adj={row['cumD_adj_den']:.6f}")
             #     print()
 
-                # Handle division by zero or very small denominators
-                # Note: CH_num and CH_den are cumulative hazards, not mortality rates
-                valid_denom = merged["CH_den"] > EPS
-                merged["K_raw"] = np.where(valid_denom,
-                                          merged["CH_num"] / merged["CH_den"], 
-                                          np.nan)
-                
-                # Get baseline K_raw value at effective normalization week (KCOR_NORMALIZATION_WEEKS weeks after accumulation starts)
-                t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(merged) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-                baseline_k_raw = merged["K_raw"].iloc[t0_idx]
-                if not (np.isfinite(baseline_k_raw) and baseline_k_raw > EPS):
-                    baseline_k_raw = 1.0
-                
-                # Compute final KCOR values normalized to baseline (no extra scaling)
-                merged["KCOR"] = np.where(np.isfinite(merged["K_raw"]), 
-                                          merged["K_raw"] / baseline_k_raw,
-                                         np.nan)
+                _set_kcor_reference(merged)
                 
                 # Debug: Check for suspiciously large KCOR values
             # if merged["KCOR"].max() > 10:
@@ -4374,38 +4563,9 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
             #         print(f"    Date: {row['DateDied']}, CH_num: {row['CH_num']:.6f}, CH_den: {row['CH_den']:.6f}, K_raw: {row['K_raw']:.6f}, KCOR: {row['KCOR']:.6f}")
             #     print()
 
-                # KCOR 95% CI using post-anchor increments (Nelson–Aalen), adjusted for slope-normalization
-                # Anchor index
-                t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(merged) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-                # Post-anchor cumulative hazard increments
-                dCH_num = merged["CH_num"] - float(merged["CH_num"].iloc[t0_idx])
-                dCH_den = merged["CH_den"] - float(merged["CH_den"].iloc[t0_idx])
-                # Nelson–Aalen incremental variances using raw hazard
-                var_inc_num = (merged.get("Dead_num", 0.0).astype(float) / (merged.get("Alive_num", 0.0).astype(float) + EPS)**2)
-                var_inc_den = (merged.get("Dead_den", 0.0).astype(float) / (merged.get("Alive_den", 0.0).astype(float) + EPS)**2)
-                # Cumulative from anchor forward (exclude anchor point)
-                var_cum_num = var_inc_num.cumsum() - float(var_inc_num.iloc[t0_idx])
-                var_cum_den = var_inc_den.cumsum() - float(var_inc_den.iloc[t0_idx])
-                var_cum_num = np.clip(var_cum_num.replace([np.inf, -np.inf], np.nan).fillna(0.0), 0.0, np.inf)
-                var_cum_den = np.clip(var_cum_den.replace([np.inf, -np.inf], np.nan).fillna(0.0), 0.0, np.inf)
-                # SE on log scale
-                denom_num = np.clip(np.maximum(np.abs(dCH_num.values), EPS), EPS, 1e154)
-                denom_den = np.clip(np.maximum(np.abs(dCH_den.values), EPS), EPS, 1e154)
-                denom_num_sq = _safe_square(denom_num)
-                denom_den_sq = _safe_square(denom_den)
-                with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-                    se_log_sq = (var_cum_num.values / denom_num_sq) + (var_cum_den.values / denom_den_sq)
-                se_log_sq = np.nan_to_num(se_log_sq, nan=0.0, posinf=0.0, neginf=0.0)
-                merged["SE_logKCOR"] = np.sqrt(np.clip(se_log_sq, 0.0, np.inf))
-            
-                # Calculate 95% CI bounds on log scale, then exponentiate, with clipping applied at creation
-                # CI = exp(log(KCOR) ± 1.96 * SE_logKCOR)
-                _ci_lower_raw = merged["KCOR"] * safe_exp(-1.96 * merged["SE_logKCOR"])
-                _ci_upper_raw = merged["KCOR"] * safe_exp(1.96 * merged["SE_logKCOR"])
-                merged["CI_lower"] = np.clip(_ci_lower_raw, 0, merged["KCOR"] * 10)
-                merged["CI_upper"] = np.clip(_ci_upper_raw, merged["KCOR"] * 0.1, merged["KCOR"] * 10)
-                # Blank CI for all weeks up to and including baseline (t <= t0)
-                merged.loc[merged.index <= t0_idx, ["CI_lower", "CI_upper"]] = np.nan
+                # Intervals are supplied only by the refitted person bootstrap.
+                merged["CI_lower"] = np.nan
+                merged["CI_upper"] = np.nan
 
                 # Build explicit hazard columns: hazard, cum_hazard, adj_cum_hazard
                 merged["hazard_num"] = merged.get("hazard_raw_num", np.nan)
@@ -4459,7 +4619,7 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
             
                 # Output columns: hazard=raw, cum_hazard=raw cumulative, adj_cum_hazard=adjusted cumulative
                 # Include mc_id if present (Monte Carlo mode)
-                output_cols = ["DateDied","ISOweekDied_num","KCOR","CI_lower","CI_upper",
+                output_cols = ["DateDied","ISOweekDied_num","KCOR","CI_lower","CI_upper", "KCOR_unanchored", "KCOR_anchored", "anchor_status", "anchor_date", "anchor_ratio",
                               "hazard_num","cum_hazard_num","adj_cum_hazard_num","t_num",
                               "hazard_den","cum_hazard_den","adj_cum_hazard_den","t_den",
                               "theta_num","theta_den","theta0_status_num","theta0_status_den","abnormal_fit"]
@@ -4536,6 +4696,7 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
                 # Reorder columns: Date first, mc_id last
                 column_order = [
                     "Date", "ISOweekDied", "KCOR", "CI_lower", "CI_upper",
+            "KCOR_unanchored", "KCOR_anchored", "anchor_status", "anchor_date", "anchor_ratio",
                     "EnrollmentDate", "YearOfBirth", "Dose_num", "Dose_den",
                     "theta_num", "theta_den", "theta0_status_num", "theta0_status_den",
                     "hazard_num", "cum_hazard_num", "adj_cum_hazard_num", "t",
@@ -4557,80 +4718,64 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
             
                 out_rows.append(out)
 
+    # Use the exact per-age reporting flags, restricted to contributors at
+    # this date and draw, when constructing pooled rows.
+    from bootstrap_reporting import flagged
+    flagged_age_rows = set()
+    for age_rows in out_rows:
+        for row in age_rows.loc[flagged(age_rows)].itertuples(index=False):
+            draw = None if pd.isna(row.mc_id) else row.mc_id
+            flagged_age_rows.add((row.YearOfBirth, row.Dose_num, row.Dose_den,
+                                  pd.Timestamp(row.Date), draw))
+
+    def contributor_flag(ages, num, den, date, mc_id):
+        draw = None if pd.isna(mc_id) else mc_id
+        return any((age, num, den, pd.Timestamp(date), draw) in flagged_age_rows for age in ages)
+
     # -------- ASMR pooled rows (YearOfBirth = 0) --------
-    # Expected-deaths weights using pooled quiet baseline window
-    # w_a ∝ h_a × PT_a(W) where h_a = smoothed mean MR in quiet window W
-    weights = {}
+    # Expected-deaths weights retain the existing four-week formula,
+    # but independent MC replicates must never share observations.
     df_sorted = df.sort_values("DateDied")
-    
-    # Define quiet baseline window W using the agreed range: first 4 distinct weeks from the sheet start
-    quiet_window_dates = df_sorted.drop_duplicates(subset=["DateDied"]).head(4)["DateDied"].tolist()
-    asmr_source = df_sorted[df_sorted["YearOfBirth"] > 0].copy()
-    quiet_data = asmr_source[asmr_source["DateDied"].isin(quiet_window_dates)]
-    
-    # Calculate expected-deaths weights for each age group
-    for yob, g_age in quiet_data.groupby("YearOfBirth", sort=False):
-        # Get all doses for this age group in quiet window
-        age_quiet_data = g_age
-        
-        # Calculate smoothed mean mortality rate h_a across all doses in quiet window
-        # Use 8-week MA smoothing (already applied to MR_smooth column)
-        smoothed_mrs = age_quiet_data["MR_smooth"].values
-        valid_mrs = smoothed_mrs[smoothed_mrs > EPS]  # Remove zeros for mean calculation
-        
-        if len(valid_mrs) > 0:
-            h_a = np.mean(valid_mrs)  # Smoothed mean MR in quiet window
-        else:
-            # Handle zero deaths with shrinkage - use minimum observed MR across all ages
-            all_mrs = quiet_data["MR_smooth"][quiet_data["MR_smooth"] > EPS].values
-            h_a = np.min(all_mrs) if len(all_mrs) > 0 else EPS
-        
-        # Calculate person-time PT_a(W) for this age group in quiet window
-        PT_a = float(age_quiet_data["PT"].sum())
-        
-        # Expected-deaths weight: w_a ∝ h_a × PT_a(W)
-        weights[yob] = h_a * PT_a
-    
-    # Normalize weights: w_a = (h_a PT_a(W)) / (Σ_b h_b PT_b(W))
-    total_weight = sum(weights.values())
-    if total_weight > 0:
-        weights = {yob: w / total_weight for yob, w in weights.items()}
-    else:
-        # Fallback to equal weights if all weights are zero
-        weights = {yob: 1.0 / len(weights) for yob in weights.keys()}
-    
-    # Store weights globally for use in KCOR_ns calculation and display
-    global ASMR_WEIGHTS_BY_SHEET
-    ASMR_WEIGHTS_BY_SHEET[sheet_name] = weights.copy()
-    
-    # Debug: Show expected-deaths weights (suppress in MC mode)
-    if DEBUG_VERBOSE and not MONTE_CARLO_MODE:
-        print(f"\n[DEBUG] Expected-deaths weights for ASMR pooling:")
-        for yob in sorted(weights.keys()):
-            print(f"  Age {yob}: weight = {weights[yob]:.6f}")
-        print(f"  Total weight: {sum(weights.values()):.6f}")
-        print()
-
-    pooled_rows = []
-    all_dates = sorted(df_sorted["DateDied"].unique())
-
-    # In MC mode, process each mc_id separately to preserve separate iterations
     mc_id_values = [None]
     if MONTE_CARLO_MODE and "mc_id" in df_sorted.columns:
-        mc_id_values = sorted(df_sorted["mc_id"].dropna().unique().tolist())
-        if not mc_id_values:
-            mc_id_values = [None]
+        mc_id_values = sorted(df_sorted["mc_id"].dropna().unique().tolist()) or [None]
+        df_sorted = df.sort_values(["DateDied","YearOfBirth","Dose","mc_id"])
+    from pooling import expected_deaths_weights
+    global ASMR_WEIGHTS_BY_SHEET
+    # Discard obsolete cached replicate keys for this enrollment.
+    for key in list(ASMR_WEIGHTS_BY_SHEET):
+        if key==sheet_name or (isinstance(key,tuple) and key[0]==sheet_name):
+            del ASMR_WEIGHTS_BY_SHEET[key]
+    iteration_frames={}
+    for draw in mc_id_values:
+        part=df_sorted if draw is None else df_sorted[df_sorted.mc_id.eq(draw)]
+        iteration_frames[draw]=part
+        quiet_window_dates=part.drop_duplicates(subset=["DateDied"]).head(4)["DateDied"].tolist()
+        quiet_data=part[(part.YearOfBirth>0)&part.DateDied.isin(quiet_window_dates)]
+        age_groups=list(quiet_data.groupby("YearOfBirth",sort=False))
+        normalized=expected_deaths_weights([g["MR_smooth"].to_numpy() for _,g in age_groups],
+                                           [g["PT"].sum() for _,g in age_groups],EPS)
+        weights=dict(zip([age for age,_ in age_groups],normalized))
+        key=sheet_name if draw is None else (sheet_name,draw)
+        ASMR_WEIGHTS_BY_SHEET[key]=weights.copy()
+    if DEBUG_VERBOSE and not MONTE_CARLO_MODE:
+        weights=_asmr_weights_for(sheet_name)
+        print("\n[DEBUG] Expected-deaths weights for ASMR pooling:")
+        for yob in sorted(weights):
+            print(f"  Age {yob}: weight = {weights[yob]:.6f}")
+        print(f"  Total weight: {sum(weights.values()):.6f}\n")
 
+    pooled_rows = []
     dose_pairs = get_dose_pairs(sheet_name)
     for num, den in dose_pairs:
         # Process each mc_id separately in MC mode
         for mc_id_val in mc_id_values:
-            # Filter to this iteration's data
-            df_for_iteration = asmr_source
-            if mc_id_val is not None:
-                df_for_iteration = asmr_source[asmr_source["mc_id"] == mc_id_val]
-                if df_for_iteration.empty:
-                    continue
+            iteration_frame=iteration_frames[mc_id_val]
+            df_for_iteration=iteration_frame[iteration_frame.YearOfBirth>0]
+            if df_for_iteration.empty:
+                continue
+            weights=_asmr_weights_for(sheet_name,mc_id_val)
+            all_dates=sorted(iteration_frame.DateDied.unique())
             
             # Per-age anchors at t0 for this (num,den) and iteration
             anchors = {}
@@ -4644,14 +4789,42 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
                 # CH is already the adjusted cumulative hazard (theta-adjusted)
                 if "CH" not in gvn.columns or "CH" not in gdn.columns:
                     continue
-                t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(gvn) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE and len(gdn) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-                c1 = gvn["CH"].iloc[t0_idx]
-                c0 = gdn["CH"].iloc[t0_idx]
-                if np.isfinite(c1) and np.isfinite(c0) and c1 > EPS and c0 > EPS:
-                    anchors[yob] = c1 / c0
+                vn_ref = gvn[gvn["t"] == KCOR_NORMALIZATION_WEEKS_EFFECTIVE]
+                dn_ref = gdn[gdn["t"] == KCOR_NORMALIZATION_WEEKS_EFFECTIVE]
+                if len(vn_ref) != 1 or len(dn_ref) != 1 or vn_ref["DateDied"].iloc[0] != dn_ref["DateDied"].iloc[0]:
+                    continue
+                c1 = vn_ref["CH"].iloc[0]
+                c0 = dn_ref["CH"].iloc[0]
+                ratio = _finite_hazard_ratio(c1,c0)
+                if np.isfinite(ratio) and ratio > 0:
+                    anchors[yob] = ratio
+
+            # Preserve an explicit unavailable row at each supported sheet date
+            # when the weighted comparison cannot be calculated.
+            expected_ages = sorted(int(yob) for yob, group in df_for_iteration.groupby("YearOfBirth")
+                                   if weights.get(yob, 0.) > 0 and {num, den}.issubset(set(group["Dose"])))
+            if not expected_ages:
+                continue
+            expected_weight = sum(weights[a] for a in expected_ages)
+            expected_label = ",".join(map(str, expected_ages))
+
+            def unavailable_pool(dt, status):
+                return {"mc_id": mc_id_val,
+                    "ISOweekDied": iteration_frame.loc[iteration_frame["DateDied"]==dt, "ISOweekDied"].iloc[0],
+                    "Date": pd.to_datetime(dt), "KCOR": np.nan, "KCOR_anchored": np.nan,
+                    "KCOR_unanchored": np.nan, "anchor_status": status,
+                    "pool_contributors": "", "pool_expected_ages": expected_label,
+                    "pool_retained_weight_fraction": 0., "pool_composition_status": "unavailable",
+                    "CI_lower": np.nan, "CI_upper": np.nan, "EnrollmentDate": sheet_name,
+                    "YearOfBirth": 0, "Dose_num": num, "Dose_den": den}
+
+            if not any(weights.get(yob, 0.) > 0 for yob in anchors):
+                pooled_rows.extend(unavailable_pool(dt, "pooled_no_valid_reference") for dt in all_dates)
+                continue
 
             for dt in all_dates:
-                logs, wts, var_terms = [], [], []
+                logs, wts = [], []
+                contributors = []
                 for yob, g_age in df_for_iteration.groupby("YearOfBirth", sort=False):
                     if yob not in anchors:
                         continue
@@ -4670,210 +4843,109 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
                     if gv_at_dt.empty or gu_at_dt.empty:
                         continue
                     denom_ch = gu_at_dt["CH"].iloc[0]
-                    if denom_ch > EPS:
-                        k = gv_at_dt["CH"].iloc[0] / denom_ch
-                    else:
-                        continue
+                    k = _finite_hazard_ratio(gv_at_dt["CH"].iloc[0],denom_ch)
                     k0 = anchors[yob]
-                    if not (np.isfinite(k) and np.isfinite(k0) and k0 > EPS and k > EPS):
+                    kstar = _finite_hazard_ratio(k,k0)
+                    if not (np.isfinite(kstar) and kstar>=0):
                         continue
-                    kstar = k / k0
                     
                     # ASMR pooled values should not be scaled; use raw kstar
                     
-                    logs.append(safe_log(kstar))
+                    logs.append(np.log(kstar) if kstar>0 else -np.inf)
                     wts.append(weights.get(yob, 0.0))
-                    Dv = float(gv["cumD_adj"].values[0])
-                    Du = float(gu["cumD_adj"].values[0])
-                    if Dv > EPS and Du > EPS:
-                        var_terms.append((weights.get(yob,0.0)**2) * (1.0/Dv + 1.0/Du))
+                    contributors.append(yob)
 
-            # Pool only over valid, finite entries; ignore NaNs/inf entirely
+                # Pool only over valid, finite entries; ignore NaNs/inf entirely
                 # Create ASMR row for this date if we have valid pooling data
-            if logs and sum(wts) > 0:
-                logs_arr = np.array(logs, dtype=float)
-                wts_arr = np.array(wts, dtype=float)
-                valid_mask = np.isfinite(logs_arr) & (wts_arr > 0)
-                if np.any(valid_mask):
-                    logs_arr = logs_arr[valid_mask]
-                    wts_arr = wts_arr[valid_mask]
-                    # Re-normalize weights among valid ages to avoid implicit down-weighting
-                    w_sum = wts_arr.sum()
-                    if w_sum <= 0:
-                        continue
-                    logK = np.average(logs_arr, weights=wts_arr)
-                    Kpool = float(safe_exp(logK))
-                    
-                    # Pooled CI via weighted aggregation of per-age log-variance using post-anchor ΔCH (Nelson–Aalen)
-                    var_terms = []
-                    for yob, g_age in df_for_iteration.groupby("YearOfBirth", sort=False):
-                        if yob not in anchors:
+                if logs and sum(wts) > 0:
+                    logs_arr = np.array(logs, dtype=float)
+                    wts_arr = np.array(wts, dtype=float)
+                    valid_mask = (np.isfinite(logs_arr) | np.isneginf(logs_arr)) & (wts_arr > 0)
+                    if np.any(valid_mask):
+                        logs_arr = logs_arr[valid_mask]
+                        wts_arr = wts_arr[valid_mask]
+                        contributors = np.asarray(contributors)[valid_mask].tolist()
+                        # Re-normalize weights among valid ages to avoid implicit down-weighting
+                        w_sum = wts_arr.sum()
+                        if w_sum <= 0:
                             continue
-                        gvn = g_age[g_age["Dose"] == num].sort_values("DateDied")
-                        gdn = g_age[g_age["Dose"] == den].sort_values("DateDied")
-                        if gvn.empty or gdn.empty:
+                        logK = np.average(logs_arr, weights=wts_arr)
+                        with np.errstate(over="ignore", under="ignore"):
+                            Kpool = float(np.exp(logK))
+                        if not np.isfinite(Kpool) or (Kpool == 0 and not np.isneginf(logs_arr).any()):
+                            pooled_rows.append(unavailable_pool(dt, "pooled_numerical_range"))
                             continue
-                        gvn_upto = gvn[gvn["DateDied"] <= dt]
-                        gdn_upto = gdn[gdn["DateDied"] <= dt]
-                        if len(gvn_upto) == 0 or len(gdn_upto) == 0 or "CH" not in gvn_upto.columns or "CH" not in gdn_upto.columns:
-                            continue
-                        t0_idx_age = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(gvn_upto) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE and len(gdn_upto) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-                        # ΔCH at dt (CH is already the theta-adjusted cumulative hazard)
-                        dCH_num_age = float(gvn_upto["CH"].iloc[-1]) - float(gvn_upto["CH"].iloc[t0_idx_age])
-                        dCH_den_age = float(gdn_upto["CH"].iloc[-1]) - float(gdn_upto["CH"].iloc[t0_idx_age])
-                        # NA variance increments using raw hazard
-                        var_inc_num_age = (gvn_upto["Dead"].astype(float) / (gvn_upto["Alive"].astype(float) + EPS)**2).to_numpy()
-                        var_inc_den_age = (gdn_upto["Dead"].astype(float) / (gdn_upto["Alive"].astype(float) + EPS)**2).to_numpy()
-                        # Cumulative from anchor forward
-                        csum_num = np.cumsum(var_inc_num_age)
-                        csum_den = np.cumsum(var_inc_den_age)
-                        var_cum_num_age = float(csum_num[-1] - csum_num[t0_idx_age]) if csum_num.size > 0 else 0.0
-                        var_cum_den_age = float(csum_den[-1] - csum_den[t0_idx_age]) if csum_den.size > 0 else 0.0
-                        # Per-age log-variance contribution
-                        denom_num_age = float(min(max(abs(dCH_num_age), EPS), 1e154))
-                        denom_den_age = float(min(max(abs(dCH_den_age), EPS), 1e154))
-                        denom_num_sq_age = float(_safe_square(denom_num_age))
-                        denom_den_sq_age = float(_safe_square(denom_den_age))
-                        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-                            var_log_age = (var_cum_num_age / denom_num_sq_age) + (var_cum_den_age / denom_den_sq_age)
-                        if not np.isfinite(var_log_age):
-                            var_log_age = 0.0
-                        w = weights.get(yob, 0.0)
-                        var_terms.append((w**2) * var_log_age)
-                    # Final pooled SE on log scale
-                    total_uncertainty = sum(var_terms)
-                    SE_total = safe_sqrt(total_uncertainty) / sum(wts)
                     
-                    # Clip SE to prevent overflow (using reasonable bound)
-                    SE_total = min(SE_total, 10.0)
-                    
-                    # Calculate 95% CI bounds on log scale, then exponentiate
-                    CI_lower = Kpool * safe_exp(-1.96 * SE_total)
-                    CI_upper = Kpool * safe_exp(1.96 * SE_total)
+                        # Bootstrap reporting supplies the only inferential limits.
+                        CI_lower = CI_upper = np.nan
 
-                    # Clip CI bounds to reasonable values
-                    CI_lower = max(0, min(CI_lower, Kpool * 10))
-                    CI_upper = max(Kpool * 0.1, min(CI_upper, Kpool * 10))
-
-                    # After clipping: blank CI at baseline and earlier dates (t <= t0)
-                    if dt <= all_dates[min(KCOR_NORMALIZATION_WEEKS_EFFECTIVE, len(all_dates)-1)]:
-                        CI_lower = np.nan
-                        CI_upper = np.nan
+                        abnormal_fit_pooled_value = contributor_flag(contributors, num, den, dt, mc_id_val) or ""
                     
-                    # Check if any contributing age group had abnormal fit
-                    abnormal_fit_pooled = False
-                    if slope6_params_map is not None:
-                        for yob_check in df_sorted["YearOfBirth"].unique():
-                            if yob_check not in anchors:
-                                continue
-                            params_num_check = slope6_params_map.get((sheet_name, int(yob_check), int(num)), {})
-                            params_den_check = slope6_params_map.get((sheet_name, int(yob_check), int(den)), {})
-                            if isinstance(params_num_check, dict) and params_num_check.get("abnormal_fit", False):
-                                abnormal_fit_pooled = True
-                                break
-                            if isinstance(params_den_check, dict) and params_den_check.get("abnormal_fit", False):
-                                abnormal_fit_pooled = True
-                                break
-                    # Set abnormal_fit: blank if normal fit, True if abnormal
-                    abnormal_fit_pooled_value = True if abnormal_fit_pooled else ""
-                    
-                    # Debug: Check for suspiciously large pooled KCOR values
-                    if Kpool > 10:
-                        print(f"\n[DEBUG] Large pooled KCOR detected: {Kpool:.6f}")
-                        print(f"  Dose combination: {num} vs {den}, Date: {dt}")
-                        print(f"  Number of age groups: {len(logs)}")
-                        print(f"  Log K values: {[f'{x:.6f}' for x in logs[:5]]}...")
-                        print(f"  Weights: {[f'{w:.6f}' for w in wts[:5]]}...")
-                        print(f"  Final logK: {logK:.6f}")
-                        print()
-                    # Extract theta_num and theta_den from KCOR6 params map for pooled rows
-                    theta_num_pooled = np.nan
-                    theta_den_pooled = np.nan
-                    theta0_status_num_pooled = ""
-                    theta0_status_den_pooled = ""
-                    if kcor6_params_map is not None:
-                        # For pooled rows, we need to aggregate theta across age groups
-                        # Use weighted average or take from highest-weight age group
-                        # For simplicity, use theta from first contributing age group
-                        for yob_check in df_sorted["YearOfBirth"].unique():
-                            if yob_check not in anchors:
-                                continue
-                            params_num_check = kcor6_params_map.get((sheet_name, int(yob_check), int(num)), {})
-                            params_den_check = kcor6_params_map.get((sheet_name, int(yob_check), int(den)), {})
-                            if isinstance(params_num_check, dict) and np.isnan(theta_num_pooled):
-                                theta_num_val = params_num_check.get("theta_hat", np.nan)
-                                if np.isfinite(theta_num_val):
-                                    theta_num_pooled = float(theta_num_val)
-                                theta0_status_num_pooled = str(params_num_check.get("theta0_status", "") or theta0_status_num_pooled)
-                            if isinstance(params_den_check, dict) and np.isnan(theta_den_pooled):
-                                theta_den_val = params_den_check.get("theta_hat", np.nan)
-                                if np.isfinite(theta_den_val):
-                                    theta_den_pooled = float(theta_den_val)
-                                theta0_status_den_pooled = str(params_den_check.get("theta0_status", "") or theta0_status_den_pooled)
-                            if not (np.isnan(theta_num_pooled) or np.isnan(theta_den_pooled)):
-                                break
-                    
-                    # mc_id_val is already set from the outer loop
-                    # Extract Date from dt (which is a pandas Timestamp)
-                    # Keep as Timestamp for consistency with other rows (will be converted to datetime later)
-                    date_val = pd.to_datetime(dt) if isinstance(dt, pd.Timestamp) else pd.to_datetime(dt)
-                    asmr_row = {
-                        "mc_id": mc_id_val,
-                        "ISOweekDied": df_sorted.loc[df_sorted["DateDied"]==dt, "ISOweekDied"].iloc[0],
-                        "Date": date_val,  # Add Date column for filtering at reporting date
-                        "KCOR": Kpool,
-                        "CI_lower": CI_lower,
-                        "CI_upper": CI_upper,
-                        "EnrollmentDate": sheet_name,
-                        "YearOfBirth": 0,      # ASMR pooled row
-                        "Dose_num": num,
-                        "Dose_den": den,
-                        "theta_num": theta_num_pooled,
-                        "theta_den": theta_den_pooled,
-                        "theta0_status_num": theta0_status_num_pooled,
-                        "theta0_status_den": theta0_status_den_pooled,
-                        "hazard_num": np.nan,  # Pooled ASMR has no per-dose hazards
-                        "cum_hazard_num": np.nan,  # Pooled ASMR has no per-dose cumulative hazards
-                        "adj_cum_hazard_num": np.nan,  # Pooled ASMR has no per-dose adjusted cumulative hazards
-                        "hazard_den": np.nan,
-                        "cum_hazard_den": np.nan,
-                        "adj_cum_hazard_den": np.nan,
-                        "t": np.nan,  # Use t_num (same as t_den)
-                        "abnormal_fit": abnormal_fit_pooled_value
-                    }
-                    pooled_rows.append(asmr_row)
+                        # Debug: Check for suspiciously large pooled KCOR values
+                        if Kpool > 10:
+                            print(f"\n[DEBUG] Large pooled KCOR detected: {Kpool:.6f}")
+                            print(f"  Dose combination: {num} vs {den}, Date: {dt}")
+                            print(f"  Number of age groups: {len(logs)}")
+                            print(f"  Log K values: {[f'{x:.6f}' for x in logs[:5]]}...")
+                            print(f"  Weights: {[f'{w:.6f}' for w in wts[:5]]}...")
+                            print(f"  Final logK: {logK:.6f}")
+                            print()
+                        # mc_id_val is already set from the outer loop
+                        # Extract Date from dt (which is a pandas Timestamp)
+                        # Keep as Timestamp for consistency with other rows (will be converted to datetime later)
+                        date_val = pd.to_datetime(dt) if isinstance(dt, pd.Timestamp) else pd.to_datetime(dt)
+                        asmr_row = {
+                            "mc_id": mc_id_val,
+                            "ISOweekDied": iteration_frame.loc[iteration_frame["DateDied"]==dt, "ISOweekDied"].iloc[0],
+                            "Date": date_val,  # Add Date column for filtering at reporting date
+                            "KCOR": Kpool,
+                            "KCOR_anchored": Kpool,
+                            "anchor_status": "pooled_available_strata",
+                            "pool_contributors": ",".join(map(str, sorted(int(a) for a in contributors))),
+                            "pool_expected_ages": expected_label,
+                            "pool_retained_weight_fraction": float(w_sum / expected_weight),
+                            "pool_composition_status": "complete" if set(contributors)==set(expected_ages) else "partial",
+                            "CI_lower": CI_lower,
+                            "CI_upper": CI_upper,
+                            "EnrollmentDate": sheet_name,
+                            "YearOfBirth": 0,      # ASMR pooled row
+                            "Dose_num": num,
+                            "Dose_den": den,
+                            "theta_num": np.nan,
+                            "theta_den": np.nan,
+                            "theta0_status_num": "",
+                            "theta0_status_den": "",
+                            "hazard_num": np.nan,  # Pooled ASMR has no per-dose hazards
+                            "cum_hazard_num": np.nan,  # Pooled ASMR has no per-dose cumulative hazards
+                            "adj_cum_hazard_num": np.nan,  # Pooled ASMR has no per-dose adjusted cumulative hazards
+                            "hazard_den": np.nan,
+                            "cum_hazard_den": np.nan,
+                            "adj_cum_hazard_den": np.nan,
+                            "t": np.nan,  # Use t_num (same as t_den)
+                            "abnormal_fit": abnormal_fit_pooled_value
+                        }
+                        pooled_rows.append(asmr_row)
+                    else:
+                        pooled_rows.append(unavailable_pool(dt, "pooled_no_valid_value"))
                 else:
-                    continue
-            else:
-                continue
+                    pooled_rows.append(unavailable_pool(dt, "pooled_no_valid_value"))
 
     # -------- All Ages ASMR rows (YearOfBirth = -3) --------
     # Pool KCOR values from individual birth years using ASMR (expected-deaths) weights
     # This is different from -2 All Ages which aggregates raw data first
     # Uses the same weights as ASMR pooling but pools all individual birth years
     all_ages_asmr_rows = []
-    all_dates_asmr = sorted(df_sorted["DateDied"].unique())
-    
-    # Use the same ASMR weights that were computed above
-    weights_asmr = ASMR_WEIGHTS_BY_SHEET.get(sheet_name, {})
-    
-    # In MC mode, process each mc_id separately
-    mc_id_values_asmr = [None]
-    if MONTE_CARLO_MODE and "mc_id" in df_sorted.columns:
-        mc_id_values_asmr = sorted(df_sorted["mc_id"].dropna().unique().tolist())
-        if not mc_id_values_asmr:
-            mc_id_values_asmr = [None]
-    
+    mc_id_values_asmr = mc_id_values
+
     dose_pairs_asmr = get_dose_pairs(sheet_name)
     for num, den in dose_pairs_asmr:
         # Process each mc_id separately in MC mode
         for mc_id_val_asmr in mc_id_values_asmr:
-            # Filter to this iteration's data
-            df_for_iteration_asmr = df_sorted
-            if mc_id_val_asmr is not None:
-                df_for_iteration_asmr = df_sorted[df_sorted["mc_id"] == mc_id_val_asmr]
-                if df_for_iteration_asmr.empty:
-                    continue
+            df_for_iteration_asmr=iteration_frames[mc_id_val_asmr]
+            if df_for_iteration_asmr.empty:
+                continue
+            weights_asmr=_asmr_weights_for(sheet_name,mc_id_val_asmr)
+            all_dates_asmr=sorted(df_for_iteration_asmr.DateDied.unique())
             
             # Per-age anchors at t0 for this (num,den) and iteration
             anchors_asmr = {}
@@ -4888,11 +4960,13 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
                 t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(gvn) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE and len(gdn) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
                 c1 = gvn["CH"].iloc[t0_idx]
                 c0 = gdn["CH"].iloc[t0_idx]
-                if np.isfinite(c1) and np.isfinite(c0) and c1 > EPS and c0 > EPS:
-                    anchors_asmr[yob] = c1 / c0
+                ratio = _finite_hazard_ratio(c1,c0)
+                if np.isfinite(ratio) and ratio > 0:
+                    anchors_asmr[yob] = ratio
 
             for dt in all_dates_asmr:
-                logs_asmr, wts_asmr, var_terms_asmr = [], [], []
+                logs_asmr, wts_asmr = [], []
+                contributors_asmr = []
                 for yob, g_age in df_for_iteration_asmr.groupby("YearOfBirth", sort=False):
                     # Skip special ages
                     if yob <= 0:
@@ -4907,145 +4981,46 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
                     gv = gv.iloc[[0]]
                     gu = gu.iloc[[0]]
                     denom_ch = gu["CH"].values[0]
-                    if denom_ch > EPS:
-                        k = (gv["CH"].values[0]) / denom_ch
-                    else:
-                        continue
+                    k = _finite_hazard_ratio(gv["CH"].values[0],denom_ch)
                     k0 = anchors_asmr[yob]
-                    if not (np.isfinite(k) and np.isfinite(k0) and k0 > EPS and k > EPS):
+                    kstar = _finite_hazard_ratio(k,k0)
+                    if not (np.isfinite(kstar) and kstar>=0):
                         continue
-                    kstar = k / k0
-                    logs_asmr.append(safe_log(kstar))
+                    logs_asmr.append(np.log(kstar) if kstar>0 else -np.inf)
                     wts_asmr.append(weights_asmr.get(yob, 0.0))
-                    Dv = float(gv["cumD_adj"].values[0])
-                    Du = float(gu["cumD_adj"].values[0])
-                    if Dv > EPS and Du > EPS:
-                        var_terms_asmr.append((weights_asmr.get(yob,0.0)**2) * (1.0/Dv + 1.0/Du))
+                    contributors_asmr.append(yob)
 
                 # Pool only over valid, finite entries; ignore NaNs/inf entirely
                 if logs_asmr and sum(wts_asmr) > 0:
                     logs_arr_asmr = np.array(logs_asmr, dtype=float)
                     wts_arr_asmr = np.array(wts_asmr, dtype=float)
-                    valid_mask_asmr = np.isfinite(logs_arr_asmr) & (wts_arr_asmr > 0)
+                    valid_mask_asmr = (np.isfinite(logs_arr_asmr) | np.isneginf(logs_arr_asmr)) & (wts_arr_asmr > 0)
                     if np.any(valid_mask_asmr):
                         logs_arr_asmr = logs_arr_asmr[valid_mask_asmr]
                         wts_arr_asmr = wts_arr_asmr[valid_mask_asmr]
+                        contributors_asmr = np.asarray(contributors_asmr)[valid_mask_asmr].tolist()
                         # Re-normalize weights among valid ages to avoid implicit down-weighting
                         w_sum_asmr = wts_arr_asmr.sum()
                         if w_sum_asmr <= 0:
                             continue
                         logK_asmr = np.average(logs_arr_asmr, weights=wts_arr_asmr)
-                        Kpool_asmr = float(safe_exp(logK_asmr))
+                        with np.errstate(over="ignore", under="ignore"):
+                            Kpool_asmr = float(np.exp(logK_asmr))
+                        if not np.isfinite(Kpool_asmr) or (Kpool_asmr == 0 and not np.isneginf(logs_arr_asmr).any()):
+                            continue
                     else:
                         continue
                 else:
                     continue
                 
-                # Pooled CI via weighted aggregation of per-age log-variance using post-anchor ΔCH (Nelson–Aalen)
-                var_terms_asmr_final = []
-                for yob, g_age in df_for_iteration_asmr.groupby("YearOfBirth", sort=False):
-                    if yob <= 0 or yob not in anchors_asmr:
-                        continue
-                    gvn = g_age[g_age["Dose"] == num].sort_values("DateDied")
-                    gdn = g_age[g_age["Dose"] == den].sort_values("DateDied")
-                    if gvn.empty or gdn.empty:
-                        continue
-                    gvn_upto = gvn[gvn["DateDied"] <= dt]
-                    gdn_upto = gdn[gdn["DateDied"] <= dt]
-                    if len(gvn_upto) == 0 or len(gdn_upto) == 0:
-                        continue
-                    t0_idx_age = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(gvn_upto) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE and len(gdn_upto) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-                    # ΔCH at dt
-                    dCH_num_age = float(gvn_upto["CH"].iloc[-1]) - float(gvn_upto["CH"].iloc[t0_idx_age])
-                    dCH_den_age = float(gdn_upto["CH"].iloc[-1]) - float(gdn_upto["CH"].iloc[t0_idx_age])
-                    # NA variance increments using raw hazard
-                    var_inc_num_age = (gvn_upto["Dead"].astype(float) / (gvn_upto["Alive"].astype(float) + EPS)**2).to_numpy()
-                    var_inc_den_age = (gdn_upto["Dead"].astype(float) / (gdn_upto["Alive"].astype(float) + EPS)**2).to_numpy()
-                    # Cumulative from anchor forward
-                    csum_num = np.cumsum(var_inc_num_age)
-                    csum_den = np.cumsum(var_inc_den_age)
-                    var_cum_num_age = float(csum_num[-1] - csum_num[t0_idx_age]) if csum_num.size > 0 else 0.0
-                    var_cum_den_age = float(csum_den[-1] - csum_den[t0_idx_age]) if csum_den.size > 0 else 0.0
-                    # Per-age log-variance contribution
-                    denom_num_age = max(abs(dCH_num_age), EPS)
-                    denom_den_age = max(abs(dCH_den_age), EPS)
-                    var_log_age = (var_cum_num_age / (denom_num_age**2)) + (var_cum_den_age / (denom_den_age**2))
-                    w = weights_asmr.get(yob, 0.0)
-                    var_terms_asmr_final.append((w**2) * var_log_age)
+                CI_lower_asmr = CI_upper_asmr = np.nan
+
+                abnormal_fit_pooled_value_asmr = contributor_flag(contributors_asmr, num, den, dt, mc_id_val_asmr) or ""
                 
-                # Final pooled SE on log scale
-                total_uncertainty_asmr = sum(var_terms_asmr_final)
-                SE_total_asmr = safe_sqrt(total_uncertainty_asmr) / sum(wts_asmr) if sum(wts_asmr) > 0 else np.nan
-                
-                # Clip SE to prevent overflow
-                if np.isfinite(SE_total_asmr):
-                    SE_total_asmr = min(SE_total_asmr, 10.0)
-                else:
-                    SE_total_asmr = np.nan
-                
-                # Calculate 95% CI bounds on log scale, then exponentiate
-                if np.isfinite(SE_total_asmr):
-                    CI_lower_asmr = Kpool_asmr * safe_exp(-1.96 * SE_total_asmr)
-                    CI_upper_asmr = Kpool_asmr * safe_exp(1.96 * SE_total_asmr)
-                    # Clip CI bounds to reasonable values
-                    CI_lower_asmr = max(0, min(CI_lower_asmr, Kpool_asmr * 10))
-                    CI_upper_asmr = max(Kpool_asmr * 0.1, min(CI_upper_asmr, Kpool_asmr * 10))
-                else:
-                    CI_lower_asmr = np.nan
-                    CI_upper_asmr = np.nan
-                
-                # After clipping: blank CI at baseline and earlier dates (t <= t0)
-                if dt <= all_dates_asmr[min(KCOR_NORMALIZATION_WEEKS_EFFECTIVE, len(all_dates_asmr)-1)]:
-                    CI_lower_asmr = np.nan
-                    CI_upper_asmr = np.nan
-                
-                # Check if any contributing age group had abnormal fit
-                abnormal_fit_pooled_asmr = False
-                if slope6_params_map is not None:
-                    for yob_check in df_sorted["YearOfBirth"].unique():
-                        if yob_check <= 0 or yob_check not in anchors_asmr:
-                            continue
-                        params_num_check = slope6_params_map.get((sheet_name, int(yob_check), int(num)), {})
-                        params_den_check = slope6_params_map.get((sheet_name, int(yob_check), int(den)), {})
-                        if isinstance(params_num_check, dict) and params_num_check.get("abnormal_fit", False):
-                            abnormal_fit_pooled_asmr = True
-                            break
-                        if isinstance(params_den_check, dict) and params_den_check.get("abnormal_fit", False):
-                            abnormal_fit_pooled_asmr = True
-                            break
-                # Set abnormal_fit: blank if normal fit, True if abnormal
-                abnormal_fit_pooled_value_asmr = True if abnormal_fit_pooled_asmr else ""
-                
-                # Extract theta_num and theta_den from KCOR6 params map for pooled rows
-                theta_num_pooled_asmr = np.nan
-                theta_den_pooled_asmr = np.nan
-                theta0_status_num_pooled_asmr = ""
-                theta0_status_den_pooled_asmr = ""
-                if kcor6_params_map is not None:
-                    # Use theta from first contributing age group
-                    for yob_check in df_sorted["YearOfBirth"].unique():
-                        if yob_check <= 0 or yob_check not in anchors_asmr:
-                            continue
-                        params_num_check = kcor6_params_map.get((sheet_name, int(yob_check), int(num)), {})
-                        params_den_check = kcor6_params_map.get((sheet_name, int(yob_check), int(den)), {})
-                        if isinstance(params_num_check, dict) and np.isnan(theta_num_pooled_asmr):
-                            theta_num_val = params_num_check.get("theta_hat", np.nan)
-                            if np.isfinite(theta_num_val):
-                                theta_num_pooled_asmr = float(theta_num_val)
-                            theta0_status_num_pooled_asmr = str(params_num_check.get("theta0_status", "") or theta0_status_num_pooled_asmr)
-                        if isinstance(params_den_check, dict) and np.isnan(theta_den_pooled_asmr):
-                            theta_den_val = params_den_check.get("theta_hat", np.nan)
-                            if np.isfinite(theta_den_val):
-                                theta_den_pooled_asmr = float(theta_den_val)
-                            theta0_status_den_pooled_asmr = str(params_den_check.get("theta0_status", "") or theta0_status_den_pooled_asmr)
-                        if not (np.isnan(theta_num_pooled_asmr) or np.isnan(theta_den_pooled_asmr)):
-                            break
-                
-                # Extract Date from dt
-                date_val_asmr = dt.date() if hasattr(dt, 'date') else pd.to_datetime(dt).date()
+                date_val_asmr = pd.to_datetime(dt).date()
                 all_ages_asmr_rows.append({
                     "mc_id": mc_id_val_asmr,
-                    "ISOweekDied": df_sorted.loc[df_sorted["DateDied"]==dt, "ISOweekDied"].iloc[0],
+                    "ISOweekDied": df_for_iteration_asmr.loc[df_for_iteration_asmr["DateDied"]==dt, "ISOweekDied"].iloc[0],
                     "Date": date_val_asmr,
                     "KCOR": Kpool_asmr,
                     "CI_lower": CI_lower_asmr,
@@ -5054,10 +5029,10 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
                     "YearOfBirth": -3,      # All Ages ASMR pooled row
                     "Dose_num": num,
                     "Dose_den": den,
-                    "theta_num": theta_num_pooled_asmr,
-                    "theta_den": theta_den_pooled_asmr,
-                    "theta0_status_num": theta0_status_num_pooled_asmr,
-                    "theta0_status_den": theta0_status_den_pooled_asmr,
+                    "theta_num": np.nan,
+                    "theta_den": np.nan,
+                    "theta0_status_num": "",
+                    "theta0_status_den": "",
                     "CH_num": np.nan,  # Pooled All Ages ASMR has no per-dose CH
                     "CH_den": np.nan,
                     "hazard_num": np.nan,
@@ -5081,105 +5056,13 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
         all_ages_agg = all_ages_agg.drop_duplicates(subset=dedupe_cols, keep="first")
 
     if kcor6_params_map is not None:
-        # KCOR 6.0 path: gamma-frailty inversion
-        all_ages_agg["hazard_adj"] = 0.0
-        all_ages_agg["CH"] = 0.0
-        all_ages_agg["CH_actual"] = 0.0
-
-        # In MC mode, group by mc_id as well to preserve separate iterations
-        if MONTE_CARLO_MODE and "mc_id" in all_ages_agg.columns:
-            groupby_for_ch = ["mc_id", "Dose"]
-            for dose_key, g in all_ages_agg.groupby(groupby_for_ch, sort=False):
-                # Extract dose number (last element when grouped by mc_id and Dose)
-                dose = dose_key[-1]
-                g_sorted = g.sort_values("DateDied")
-                idx = g_sorted.index
-                t_vals = g_sorted["t"].to_numpy(dtype=float)
-                h_raw = np.nan_to_num(
-                    g_sorted["hazard_raw"].to_numpy(dtype=float),
-                    nan=0.0,
-                    posinf=0.0,
-                    neginf=0.0,
-                )
-
-                # Observed cumulative hazard H_obs (skip-week rule)
-                h_eff_obs = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), h_raw, 0.0)
-                H_obs = np.cumsum(h_eff_obs)
-
-                # Theta from KCOR6 fit for YoB=-2 (fallback theta=0 on missing/failed fits)
-                theta = 0.0
-                params = kcor6_params_map.get((sheet_name, -2, int(dose)), None)
-                if isinstance(params, dict):
-                    th = params.get("theta_applied", params.get("theta_hat", np.nan))
-                    ok = bool(params.get("success", False))
-                    if ok and np.isfinite(th) and float(th) >= 0.0:
-                        theta = float(th)
-
-                # Depletion-neutralized cumulative hazard H0 and baseline-hazard increments
-                H0 = invert_gamma_frailty(H_obs, theta)
-                h0_inc = np.diff(H0, prepend=0.0)
-                h0_inc = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), h0_inc, 0.0)
-                h0_inc = np.nan_to_num(h0_inc, nan=0.0, posinf=0.0, neginf=0.0)
-                h0_inc = np.clip(h0_inc, 0.0, None)
-
-                all_ages_agg.loc[idx, "hazard_adj"] = h0_inc
-                all_ages_agg.loc[idx, "CH"] = H0
-                all_ages_agg.loc[idx, "CH_actual"] = H_obs
-        else:
-            # CRITICAL FIX: In MC mode, still need to group by mc_id even if not in columns check failed
-            # This handles the case where mc_id exists but wasn't detected
-            groupby_for_ch = "Dose"
-            if MONTE_CARLO_MODE and "mc_id" in all_ages_agg.columns:
-                groupby_for_ch = ["mc_id", "Dose"]
-            for dose_key, g in all_ages_agg.groupby(groupby_for_ch, sort=False):
-                # Extract dose and mc_id from key
-                if MONTE_CARLO_MODE and "mc_id" in all_ages_agg.columns and isinstance(dose_key, tuple):
-                    mc_id_all_ages_else, dose = dose_key[0], dose_key[1]
-                else:
-                    dose = dose_key if not isinstance(dose_key, tuple) else dose_key[0]
-                    mc_id_all_ages_else = None
-                g_sorted = g.sort_values("DateDied")
-                idx = g_sorted.index
-                t_vals = g_sorted["t"].to_numpy(dtype=float)
-                h_raw = np.nan_to_num(
-                    g_sorted["hazard_raw"].to_numpy(dtype=float),
-                    nan=0.0,
-                    posinf=0.0,
-                    neginf=0.0,
-                )
-
-                # Observed cumulative hazard H_obs (skip-week rule)
-                h_eff_obs = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), h_raw, 0.0)
-                H_obs = np.cumsum(h_eff_obs)
-
-                # Theta from KCOR6 fit for YoB=-2 (fallback theta=0 on missing/failed fits)
-                # In Monte Carlo mode, include mc_id in the lookup key
-                theta = 0.0
-                if MONTE_CARLO_MODE and mc_id_all_ages_else is not None:
-                    params = kcor6_params_map.get((sheet_name, int(mc_id_all_ages_else), -2, int(dose)), None)
-                else:
-                    params = kcor6_params_map.get((sheet_name, -2, int(dose)), None)
-                if isinstance(params, dict):
-                    th = params.get("theta_applied", params.get("theta_hat", np.nan))
-                    ok = bool(params.get("success", False))
-                    if ok and np.isfinite(th) and float(th) >= 0.0:
-                        theta = float(th)
-
-                # Depletion-neutralized cumulative hazard H0 and baseline-hazard increments
-                H0 = invert_gamma_frailty(H_obs, theta)
-                h0_inc = np.diff(H0, prepend=0.0)
-                h0_inc = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), h0_inc, 0.0)
-                h0_inc = np.nan_to_num(h0_inc, nan=0.0, posinf=0.0, neginf=0.0)
-                h0_inc = np.clip(h0_inc, 0.0, None)
-
-                all_ages_agg.loc[idx, "hazard_adj"] = h0_inc
-                all_ages_agg.loc[idx, "CH"] = H0
-                all_ages_agg.loc[idx, "CH_actual"] = H_obs
-
-        # For schema compatibility: slope is not defined in KCOR6; scale_factor is per-week ratio hazard_adj/hazard_raw.
-        all_ages_agg["slope"] = 0.0
-        hraw_safe = all_ages_agg["hazard_raw"].replace([np.inf, -np.inf], np.nan).fillna(0.0)
-        all_ages_agg["scale_factor"] = np.where(hraw_safe > EPS, all_ages_agg["hazard_adj"] / (hraw_safe + EPS), 0.0)
+        # The ordinary normalization already processes the all-ages cohort
+        # (and each Monte Carlo draw separately), including the optional
+        # nonlinear survivor correction. Report that trajectory directly.
+        # A second gamma inversion here would discard the wave correction.
+        required = {"hazard_adj", "CH", "CH_actual"}
+        if not all_ages_agg.empty and not required.issubset(all_ages_agg.columns):
+            raise ValueError("all-ages report requires the normalized cumulative-hazard trajectory")
     else:
         # Legacy path: slope-based hazard normalization for all-ages cohort (used in SA mode + KCOR6 rollback)
         def apply_slope8_norm_all_ages(row):
@@ -5334,51 +5217,16 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
             
             merged_all = merged_all.reset_index(drop=True).copy(deep=True)
             
-            # Compute KCOR same way as per-age
-            valid_denom = merged_all["CH_den"] > EPS
-            merged_all["K_raw"] = np.where(valid_denom,
-                                          merged_all["CH_num"] / merged_all["CH_den"], 
-                                          np.nan)
-            
-            # Get baseline K_raw value at effective normalization week
-            t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(merged_all) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-            baseline_k_raw = merged_all["K_raw"].iloc[t0_idx]
-            if not (np.isfinite(baseline_k_raw) and baseline_k_raw > EPS):
-                baseline_k_raw = 1.0
-            
-            # Compute final KCOR values normalized to baseline
-            merged_all["KCOR"] = np.where(np.isfinite(merged_all["K_raw"]), 
-                                          merged_all["K_raw"] / baseline_k_raw,
-                                         np.nan)
-            
-            # KCOR 95% CI using post-anchor increments (Nelson–Aalen)
-            t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(merged_all) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-            dCH_num = merged_all["CH_num"] - float(merged_all["CH_num"].iloc[t0_idx])
-            dCH_den = merged_all["CH_den"] - float(merged_all["CH_den"].iloc[t0_idx])
-            # Nelson–Aalen incremental variances using raw hazard
-            var_inc_num = (merged_all.get("Dead_num", 0.0).astype(float) / (merged_all.get("Alive_num", 0.0).astype(float) + EPS)**2)
-            var_inc_den = (merged_all.get("Dead_den", 0.0).astype(float) / (merged_all.get("Alive_den", 0.0).astype(float) + EPS)**2)
-            var_cum_num = var_inc_num.cumsum() - float(var_inc_num.iloc[t0_idx])
-            var_cum_den = var_inc_den.cumsum() - float(var_inc_den.iloc[t0_idx])
-            var_cum_num = np.clip(var_cum_num.replace([np.inf, -np.inf], np.nan).fillna(0.0), 0.0, np.inf)
-            var_cum_den = np.clip(var_cum_den.replace([np.inf, -np.inf], np.nan).fillna(0.0), 0.0, np.inf)
-            denom_num = np.maximum(np.abs(dCH_num.values), EPS)
-            denom_den = np.maximum(np.abs(dCH_den.values), EPS)
-            se_log_sq = (var_cum_num.values / (denom_num**2)) + (var_cum_den.values / (denom_den**2))
-            merged_all["SE_logKCOR"] = np.sqrt(np.clip(se_log_sq, 0.0, np.inf))
-            
-            # Calculate 95% CI bounds on log scale, then exponentiate
-            _ci_lower_raw = merged_all["KCOR"] * safe_exp(-1.96 * merged_all["SE_logKCOR"])
-            _ci_upper_raw = merged_all["KCOR"] * safe_exp(1.96 * merged_all["SE_logKCOR"])
-            merged_all["CI_lower"] = np.clip(_ci_lower_raw, 0, merged_all["KCOR"] * 10)
-            merged_all["CI_upper"] = np.clip(_ci_upper_raw, merged_all["KCOR"] * 0.1, merged_all["KCOR"] * 10)
-            merged_all.loc[merged_all.index <= t0_idx, ["CI_lower", "CI_upper"]] = np.nan
-            
+            _set_kcor_reference(merged_all)
+            merged_all["CI_lower"] = np.nan
+            merged_all["CI_upper"] = np.nan
+
             # Check if either numerator or denominator cohort had abnormal fit (for all-ages)
             abnormal_fit_all_ages = False
             if slope6_params_map is not None:
-                params_num_all = slope6_params_map.get((sheet_name, -2, int(num)), {})
-                params_den_all = slope6_params_map.get((sheet_name, -2, int(den)), {})
+                prefix = (sheet_name, int(mc_id_all_ages_val)) if MONTE_CARLO_MODE and mc_id_all_ages_val is not None else (sheet_name,)
+                params_num_all = slope6_params_map.get((*prefix, -2, int(num)), {})
+                params_den_all = slope6_params_map.get((*prefix, -2, int(den)), {})
                 if isinstance(params_num_all, dict):
                     abnormal_fit_all_ages = abnormal_fit_all_ages or params_num_all.get("abnormal_fit", False)
                 if isinstance(params_den_all, dict):
@@ -5432,6 +5280,11 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
                 "ISOweekDied": row["ISOweekDied_num"],
                 "Date": date_val,  # Add Date column for filtering at reporting date
                 "KCOR": row["KCOR"],
+                "KCOR_unanchored": row["KCOR_unanchored"],
+                "KCOR_anchored": row["KCOR_anchored"],
+                "anchor_status": row["anchor_status"],
+                "anchor_date": row["anchor_date"],
+                "anchor_ratio": row["anchor_ratio"],
                 "CI_lower": row["CI_lower"],
                 "CI_upper": row["CI_upper"],
                 "EnrollmentDate": sheet_name,
@@ -5490,6 +5343,8 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
         # STANDARD COLUMN ORDER: Date first, mc_id last
         standard_columns = [
             "Date", "ISOweekDied", "KCOR", "CI_lower", "CI_upper",
+            "KCOR_unanchored", "KCOR_anchored", "anchor_status", "anchor_date", "anchor_ratio",
+            "pool_contributors", "pool_expected_ages", "pool_retained_weight_fraction", "pool_composition_status",
             "EnrollmentDate", "YearOfBirth", "Dose_num", "Dose_den",
             "theta_num", "theta_den", "theta0_status_num", "theta0_status_den",
             "hazard_num", "cum_hazard_num", "adj_cum_hazard_num", "t",
@@ -5505,6 +5360,7 @@ def build_kcor_rows(df, sheet_name, dual_print=None, slope6_params_map=None, kco
         return combined
     return pd.DataFrame(columns=[
         "Date", "ISOweekDied", "KCOR", "CI_lower", "CI_upper",
+            "KCOR_unanchored", "KCOR_anchored", "anchor_status", "anchor_date", "anchor_ratio",
         "EnrollmentDate", "YearOfBirth", "Dose_num", "Dose_den",
         "theta_num", "theta_den", "theta0_status_num", "theta0_status_den",
         "hazard_num", "cum_hazard_num", "adj_cum_hazard_num", "t",
@@ -5617,7 +5473,7 @@ def build_theta0_diagnostics_rows(kcor6_params_map):
         base_cols = [
             "EnrollmentDate", "YearOfBirth", "Dose", "k_hat", "theta0_init", "theta0_hat",
             "n_quiet_bins", "n_quiet_bins_prewave", "n_iter",
-            "delta_negative", "theta_hit_bound", "status", "quiet_window_start", "quiet_window_end",
+            "delta_negative", "delta_raw_scale", "sampling_flag", "sampling_min_tail", "sampling_threshold", "sampling_n", "sampling_pearson_sum", "legacy_relative_error_flag", "theta_hit_bound", "status", "quiet_window_start", "quiet_window_end",
             "fit_residual_max", "fit_residual_rms",
             "h_obs_quiet_slope", "h_obs_first4_mean", "h_obs_last4_mean",
             "h_obs_first4_vs_last4_ratio", "quiet_window_duration_weeks",
@@ -5674,11 +5530,21 @@ def build_theta0_diagnostics_rows(kcor6_params_map):
             "Dose": _as_int(dose, default=-1),
             "k_hat": _as_float(params.get("k_hat", np.nan)),
             "theta0_init": _as_float(params.get("theta0_init", np.nan)),
+            "gap_seed_status": params.get("gap_seed_status", "not_assessed"),
+            "seed_theta_hit_bound": params.get("seed_theta_hit_bound"),
+            "seed_baseline_hit_bound": params.get("seed_baseline_hit_bound"),
             "theta0_hat": _as_float(params.get("theta0_hat", params.get("theta_hat", np.nan))),
             "n_quiet_bins": _as_int(params.get("n_quiet_bins", params.get("n_obs", 0)), default=0),
             "n_quiet_bins_prewave": _as_int(params.get("n_quiet_bins_prewave", 0), default=0),
             "n_iter": _as_int(params.get("n_iter", params.get("n_iterations", 0)), default=0),
             "delta_negative": bool(params.get("delta_negative", False)),
+            "delta_raw_scale": str(params.get("delta_raw_scale", "baseline_exposure")),
+            "sampling_flag": params.get("sampling_diagnostic", {}).get("sampling_flag", None),
+            "sampling_min_tail": params.get("sampling_diagnostic", {}).get("sampling_min_tail", np.nan),
+            "sampling_threshold": params.get("sampling_diagnostic", {}).get("sampling_threshold", np.nan),
+            "sampling_n": params.get("sampling_diagnostic", {}).get("sampling_n", 0),
+            "sampling_pearson_sum": params.get("sampling_diagnostic", {}).get("sampling_pearson_sum", np.nan),
+            "legacy_relative_error_flag": params.get("sampling_diagnostic", {}).get("legacy_relative_error_flag", None),
             "theta_hit_bound": bool(params.get("theta_hit_bound", False)),
             "status": str(params.get("theta0_status", "") or ""),
             "quiet_window_start": _as_float(params.get("quiet_window_start", np.nan)),
@@ -5706,7 +5572,7 @@ def build_theta0_diagnostics_rows(kcor6_params_map):
         base_cols = [
             "EnrollmentDate", "YearOfBirth", "Dose", "k_hat", "theta0_init", "theta0_hat",
             "n_quiet_bins", "n_quiet_bins_prewave", "n_iter",
-            "delta_negative", "theta_hit_bound", "status", "quiet_window_start", "quiet_window_end",
+            "delta_negative", "delta_raw_scale", "sampling_flag", "sampling_min_tail", "sampling_threshold", "sampling_n", "sampling_pearson_sum", "legacy_relative_error_flag", "theta_hit_bound", "status", "quiet_window_start", "quiet_window_end",
             "fit_residual_max", "fit_residual_rms",
             "h_obs_quiet_slope", "h_obs_first4_mean", "h_obs_last4_mean",
             "h_obs_first4_vs_last4_ratio", "quiet_window_duration_weeks",
@@ -5718,13 +5584,13 @@ def build_theta0_diagnostics_rows(kcor6_params_map):
 
     base_cols = [
         "EnrollmentDate", "YearOfBirth", "Dose", "k_hat", "theta0_init", "theta0_hat",
-        "n_quiet_bins", "n_quiet_bins_prewave", "n_iter"
+        "n_quiet_bins", "n_quiet_bins_prewave", "n_iter", "gap_seed_status", "seed_theta_hit_bound", "seed_baseline_hit_bound"
     ]
     wave_cols = []
     for idx in range(1, max_waves + 1):
         wave_cols.extend([f"delta_raw_{idx}", f"delta_applied_{idx}"])
     tail_cols = [
-        "delta_negative", "theta_hit_bound", "status", "quiet_window_start", "quiet_window_end",
+        "delta_negative", "delta_raw_scale", "sampling_flag", "sampling_min_tail", "sampling_threshold", "sampling_n", "sampling_pearson_sum", "legacy_relative_error_flag", "theta_hit_bound", "status", "quiet_window_start", "quiet_window_end",
         "fit_residual_max", "fit_residual_rms",
         "h_obs_quiet_slope", "h_obs_first4_mean", "h_obs_last4_mean",
         "h_obs_first4_vs_last4_ratio", "quiet_window_duration_weeks",
@@ -5781,13 +5647,16 @@ def build_kcor_ns_rows(df, sheet_name):
     groupby_cols_ns = ["YearOfBirth","Dose"]
     if MONTE_CARLO_MODE and "mc_id" in df_ns.columns:
         groupby_cols_ns = ["mc_id"] + groupby_cols_ns
+    for _, g in df_ns.groupby(groupby_cols_ns, sort=False):
+        if not _complete_week_history(g["t"]):
+            df_ns.loc[g.index, "hazard_eff_ns"] = np.nan
     df_ns["CH_ns"] = df_ns.groupby(groupby_cols_ns)["hazard_eff_ns"].cumsum()
 
     out_rows = []
     # Dictionary comprehension handles both 2-tuple (non-MC) and 3-tuple (MC) keys
     by_age_dose = {key: g.sort_values("DateDied") for key, g in df_ns.groupby(groupby_cols_ns, sort=False)}
     dose_pairs = get_dose_pairs(sheet_name)
-    for yob in [y for y in df_ns["YearOfBirth"].unique() if y != -2]:
+    for yob in [y for y in df_ns["YearOfBirth"].unique() if y != -2 or MONTE_CARLO_MODE]:
         for num, den in dose_pairs:
             # In MC mode, process each mc_id separately
             mc_id_values_ns = [None]
@@ -5811,8 +5680,8 @@ def build_kcor_ns_rows(df, sheet_name):
                     continue
                 
                 # Include mc_id in drop_duplicates and merge if present
-                base_cols_gv = ["DateDied","ISOweekDied","CH_ns"]
-                base_cols_gu = ["DateDied","ISOweekDied","CH_ns"]
+                base_cols_gv = ["DateDied","ISOweekDied","CH_ns","t"]
+                base_cols_gu = ["DateDied","ISOweekDied","CH_ns","t"]
                 drop_dup_cols = ["DateDied"]
                 merge_on_cols = ["DateDied"]
                 if MONTE_CARLO_MODE and "mc_id" in gv.columns and "mc_id" in gu.columns:
@@ -5827,14 +5696,13 @@ def build_kcor_ns_rows(df, sheet_name):
                 if merged.empty:
                     continue
                 # Raw ratio of cumulative raw hazards
-                valid = merged["CH_ns_den"] > EPS
-                merged["K_raw_ns"] = np.where(valid, merged["CH_ns_num"] / merged["CH_ns_den"], np.nan)
+                merged["K_raw_ns"] = _finite_hazard_ratio(merged["CH_ns_num"], merged["CH_ns_den"])
                 # Normalize at anchor index
-                t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(merged) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-                k0 = merged["K_raw_ns"].iloc[t0_idx]
-                if not (np.isfinite(k0) and k0 > EPS):
-                    k0 = 1.0
-                merged["KCOR_ns"] = np.where(np.isfinite(merged["K_raw_ns"]), merged["K_raw_ns"] / k0, np.nan)
+                ref = merged[(merged.t_num == KCOR_NORMALIZATION_WEEKS_EFFECTIVE) & (merged.t_den == KCOR_NORMALIZATION_WEEKS_EFFECTIVE)]
+                k0 = ref["K_raw_ns"].iloc[0] if len(ref) == 1 else np.nan
+                if not (np.isfinite(k0) and k0 > 0):
+                    k0 = np.nan
+                merged["KCOR_ns"] = _finite_hazard_ratio(merged["K_raw_ns"], k0)
 
                 out_cols = ["DateDied","ISOweekDied_num","KCOR_ns"]
                 if MONTE_CARLO_MODE and "mc_id" in merged.columns:
@@ -5848,25 +5716,30 @@ def build_kcor_ns_rows(df, sheet_name):
                 out["Date"] = pd.to_datetime(out["Date"]).apply(lambda x: x.date())
                 out_rows.append(out)
 
+    # MC all-ages histories were prepared from the complete source and were
+    # paired above, using the same replicate-specific path as each age.
+    if MONTE_CARLO_MODE:
+        return pd.concat(out_rows, ignore_index=True) if out_rows else pd.DataFrame()
+
     # -------- All Ages rows (YearOfBirth = -2) for KCOR_ns --------
     # Aggregate all ages together as a single cohort (no age grouping) for non-slope-corrected KCOR
     df_ns_sorted = df_ns.sort_values("DateDied")
     
     # Aggregate across all YearOfBirth values for each Dose and DateDied
     # First aggregate basic counts
-    all_ages_agg_ns = df_ns_sorted.groupby(["Dose", "DateDied"]).agg({
+    all_ages_agg_ns = df_ns_sorted[_all_age_source_mask(df_ns_sorted)].groupby(["Dose", "DateDied"]).agg({
         "ISOweekDied": "first",
         "Alive": "sum",
         "Dead": "sum",
-        "PT": "sum"
+        "PT": "sum",
+        "t": "first"
     }).reset_index()
     
     # Recompute MR from aggregated counts
-    all_ages_agg_ns["MR"] = np.where(all_ages_agg_ns["PT"] > 0, all_ages_agg_ns["Dead"] / (all_ages_agg_ns["PT"] + EPS), np.nan)
+    all_ages_agg_ns["MR"] = np.where(all_ages_agg_ns["PT"] > 0, all_ages_agg_ns["Dead"] / all_ages_agg_ns["PT"], np.nan)
     
     # Sort and compute time index
     all_ages_agg_ns = all_ages_agg_ns.sort_values(["Dose", "DateDied"])
-    all_ages_agg_ns["t"] = all_ages_agg_ns.groupby("Dose").cumcount().astype(float)
     
     # Compute hazard_raw from aggregated MR (no slope adjustment for KCOR_ns)
     all_ages_agg_ns["hazard_raw"] = hazard_from_mr(all_ages_agg_ns["MR"])
@@ -5875,6 +5748,9 @@ def build_kcor_ns_rows(df, sheet_name):
     all_ages_agg_ns["hazard_eff_ns"] = np.where(all_ages_agg_ns["t"] >= float(DYNAMIC_HVE_SKIP_WEEKS), all_ages_agg_ns["hazard_raw"], 0.0)
     
     # Cumulative raw hazard per dose
+    for _, g in all_ages_agg_ns.groupby("Dose", sort=False):
+        if not _complete_week_history(g["t"]):
+            all_ages_agg_ns.loc[g.index, "hazard_eff_ns"] = np.nan
     all_ages_agg_ns["CH_ns"] = all_ages_agg_ns.groupby("Dose")["hazard_eff_ns"].cumsum()
     
     # Compute KCOR_ns for all-ages aggregated data
@@ -5888,8 +5764,8 @@ def build_kcor_ns_rows(df, sheet_name):
         
         # Merge numerator and denominator
         merged_all_ns = pd.merge(
-            gv_all_ns[["DateDied", "ISOweekDied", "CH_ns"]],
-            gu_all_ns[["DateDied", "ISOweekDied", "CH_ns"]],
+            gv_all_ns[["DateDied", "ISOweekDied", "CH_ns", "t"]],
+            gu_all_ns[["DateDied", "ISOweekDied", "CH_ns", "t"]],
             on="DateDied", suffixes=("_num", "_den"), how="inner"
         ).sort_values("DateDied")
         
@@ -5897,15 +5773,14 @@ def build_kcor_ns_rows(df, sheet_name):
             continue
         
         # Raw ratio of cumulative raw hazards
-        valid = merged_all_ns["CH_ns_den"] > EPS
-        merged_all_ns["K_raw_ns"] = np.where(valid, merged_all_ns["CH_ns_num"] / merged_all_ns["CH_ns_den"], np.nan)
+        merged_all_ns["K_raw_ns"] = _finite_hazard_ratio(merged_all_ns["CH_ns_num"], merged_all_ns["CH_ns_den"])
         
         # Normalize at anchor index
-        t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(merged_all_ns) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-        k0 = merged_all_ns["K_raw_ns"].iloc[t0_idx]
-        if not (np.isfinite(k0) and k0 > EPS):
-            k0 = 1.0
-        merged_all_ns["KCOR_ns"] = np.where(np.isfinite(merged_all_ns["K_raw_ns"]), merged_all_ns["K_raw_ns"] / k0, np.nan)
+        ref = merged_all_ns[(merged_all_ns.t_num == KCOR_NORMALIZATION_WEEKS_EFFECTIVE) & (merged_all_ns.t_den == KCOR_NORMALIZATION_WEEKS_EFFECTIVE)]
+        k0 = ref["K_raw_ns"].iloc[0] if len(ref) == 1 else np.nan
+        if not (np.isfinite(k0) and k0 > 0):
+            k0 = np.nan
+        merged_all_ns["KCOR_ns"] = _finite_hazard_ratio(merged_all_ns["K_raw_ns"], k0)
         
         # Build output DataFrame for all-ages KCOR_ns (same format as regular age groups)
         out_all = merged_all_ns[["DateDied","ISOweekDied_num","KCOR_ns"]].copy()
@@ -6022,7 +5897,7 @@ def build_kcor_o_deaths_details(df, sheet_name):
         "K_raw_o","KCOR_o","CMRR"
     ])
 
-def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_values, quiet_start_offsets):
+def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_values, quiet_start_offsets, fit_warnings=None, cell_details=None):
     """
     Create Excel workbook with grid tables for sensitivity analysis.
     Each sheet represents one cohort+dose-pair, with baseline weeks as rows and quiet-start offsets as columns.
@@ -6074,7 +5949,25 @@ def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_value
                         sheet_name = sheet_name[:31]
 
                     grid_df.to_excel(writer, index=False, sheet_name=sheet_name)
+                    # Keep the underlying Excel value numeric for sensitivity plots.
+                    if fit_warnings:
+                        from openpyxl.utils import get_column_letter
+                        ws = writer.sheets[sheet_name]
+                        for r, bw in enumerate(baseline_weeks_values, start=2):
+                            for c, off in enumerate(quiet_start_offsets, start=2):
+                                warning = fit_warnings.get((cohort, dose_num, dose_den, bw, off))
+                                if warning:
+                                    ws.cell(r, c).number_format = f'0.000000" [{warning}, audit-only]"'
+                                    column = ws.column_dimensions[get_column_letter(c)]
+                                    column.width = max(column.width, len(warning) + 28)
                     dual_print(f"[SA] Wrote grid for {cohort}, dose {dose_num} vs {dose_den} to sheet '{sheet_name}'")
+            if cell_details is not None:
+                cell_details.to_excel(writer, index=False, sheet_name="Cell details")
+                ws = writer.sheets["Cell details"]
+                ws.freeze_panes = "A2"
+                ws.auto_filter.ref = ws.dimensions
+                for column in ws[1]:
+                    ws.column_dimensions[column.column_letter].width = max(16, len(column.value) + 3)
 
         dual_print(f"[SA] Wrote sensitivity analysis grids to {sa_path}")
     except Exception as e:
@@ -6082,7 +5975,69 @@ def create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_value
         import traceback
         traceback.print_exc()
 
-def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_summary.log"):
+def _manufacturer_results(src_path, sheets, log):
+    """Use the ordinary fixed-cohort estimator for the auxiliary M/P sheets."""
+    from manufacturer_history import TARGETS, reconcile
+    from bootstrap_reporting import attach
+    from types import SimpleNamespace
+    from tempfile import TemporaryDirectory
+    from pathlib import Path
+    from contextlib import redirect_stdout, redirect_stderr
+    import io
+    results = {}
+    if os.environ.get("KCOR_BOOTSTRAP_LAYOUT", "disjoint") != "disjoint" or not any(sh in TARGETS for sh in sheets):
+        return results
+    with pd.ExcelFile(src_path) as source:
+        for sheet in sheets:
+            dose = TARGETS.get(sheet)
+            source_sheet = f"{sheet}_MFG_D{dose}"
+            if dose is None or source_sheet not in source.sheet_names:
+                continue
+            name = f"MFG_MP_{sheet}_D{dose}_decades"
+            try:
+                history = pd.read_excel(source, sheet_name=source_sheet)
+                ordinary = pd.read_excel(source, sheet_name=sheet)
+                start = _parse_enrollment_date(sheet)
+                reconcile(history, ordinary, start, dose)
+                history["DateDied"] = pd.to_datetime(history.DateDied)
+                history = history.loc[history.DateDied.ge(start) & history.MFG.isin(["M","P"])].copy()
+                if set(history.MFG) != {"M","P"}:
+                    raise ValueError("Both manufacturers are required")
+                # Internal group IDs only; both groups received the same actual dose.
+                history["Dose"] = history.MFG.map({"P":0,"M":1})
+                history = history.drop(columns="MFG")
+                settings = globals()
+                names = ("ENROLLMENT_DATES","OVERRIDE_DOSE_PAIRS","OVERRIDE_YOBS","AGE_RANGE",
+                         "SLOPE_DEBUG_FILE","KCOR_NORMALIZATION_WEEKS","KCOR_NORMALIZATION_WEEKS_EFFECTIVE")
+                previous = {k:settings[k] for k in names}
+                weights = ASMR_WEIGHTS_BY_SHEET.copy()
+                try:
+                    settings.update(ENROLLMENT_DATES=[sheet], OVERRIDE_DOSE_PAIRS=[(1,0)], OVERRIDE_YOBS=None, AGE_RANGE=10)
+                    with TemporaryDirectory(prefix="kcor-mfg-",ignore_cleanup_errors=True) as tmp:
+                        path = Path(tmp)/"source.xlsx"
+                        history.to_excel(path,sheet_name=sheet,index=False)
+                        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                            rows = process_workbook(str(path),str(Path(tmp)/"output.xlsx"),return_rows=True)
+                        rows = attach(SimpleNamespace(**settings),rows,str(path),[sheet],log)
+                    rows = rows.loc[rows.YearOfBirth.gt(0) & rows.Dose_num.eq(1) & rows.Dose_den.eq(0)].copy()
+                    rows["Dose_num"] = rows["Dose_den"] = dose
+                    rows["MFG_num"], rows["MFG_den"] = "M","P"
+                    rows["KCOR_MP"] = rows.KCOR
+                    rows["manufacturer_status"] = np.where(np.isfinite(rows.KCOR),"ok","unavailable")
+                    results[name] = rows
+                finally:
+                    settings.update(previous)
+                    ASMR_WEIGHTS_BY_SHEET.clear()
+                    ASMR_WEIGHTS_BY_SHEET.update(weights)
+            except (ValueError,KeyError,ArithmeticError,OSError,TypeError) as e:
+                log(f"[MFG] {sheet}: unavailable: {e}")
+                results[name] = pd.DataFrame([dict(EnrollmentDate=sheet,Dose_num=dose,Dose_den=dose,
+                    MFG_num="M",MFG_den="P",KCOR_MP=np.nan,CI_lower=np.nan,CI_upper=np.nan,
+                    manufacturer_status="unavailable",reason=str(e))])
+    return results
+
+
+def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_summary.log", *, bootstrap_frames=None, return_rows=False, sensitivity_all_ages_only=False):
     
     # Set up dual output (console + file)
     global ENROLLMENT_DATES  # Declare global before any reference to ENROLLMENT_DATES
@@ -6090,6 +6045,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
     global SLOPE8_QUANTILE_TAU, KCOR_NORMALIZATION_WEEKS, KCOR_NORMALIZATION_WEEKS_EFFECTIVE  # SA overrides
     global SLOPE6_QUANTILE_TAU  # SA overrides (linear fit tau used for YOB>=threshold and YOB=-2)
     global OVERRIDE_YOBS  # SA overrides
+    from fixed_cohort_history import risk_history_policy, aggregate_scope
+    layout = os.environ.get("KCOR_BOOTSTRAP_LAYOUT", "disjoint")
+    history_policy = risk_history_policy(layout)
+    total_scope = aggregate_scope(layout)
     output_dir = os.path.dirname(out_path)
     if not output_dir:
         output_dir = "."
@@ -6186,6 +6145,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
     dual_print(f"  DEBUG_VERBOSE         = {DEBUG_VERBOSE}")
     dual_print(f"  OVERRIDE_DOSE_PAIRS   = {OVERRIDE_DOSE_PAIRS}")
     dual_print(f"  OVERRIDE_YOBS         = {OVERRIDE_YOBS}")
+    dual_print(f"  KCOR_RISK_HISTORY_POLICY = {history_policy}")
+    dual_print(f"  KCOR_AGGREGATE_SCOPE = {total_scope}")
     # Legacy quiet-anchor config removed
     dual_print(f"  Reporting date calculation: 1 year from enrollment date")
     dual_print(f"  NEGATIVE_CONTROL_MODE = {NEGATIVE_CONTROL_MODE}")
@@ -6241,6 +6202,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
     xls = pd.ExcelFile(src_path)
     all_out = []
     pair_deaths_all = []
+    available_ages_by_sheet = {}
+    available_coverage_by_sheet = {}
     by_dose_nc_all = []
     
     # Auto-derive enrollment dates from sheet names if not explicitly set
@@ -6287,324 +6250,106 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
     # (Introduced in Step 2; not yet applied to outputs until Step 3.)
     kcor6_params_map = {}
     
-    # For Monte Carlo mode: collect KCOR values at end of 2022 for summary
-    mc_summary_data = [] if MONTE_CARLO_MODE else None
+    # Capture the input roster before filtering, including draws with no output rows.
+    mc_input_draws, mc_planned_draw_counts = set(), set()
+    mc_unidentified_rows = 0
     
     # Legacy slope baseline window (retained only for backward-compatibility code paths).
     # KCOR6 is the only active normalization method, so this is not used in normal/MC/SA runs.
     baseline_window = ("2022-01", SLOPE_FIT_END_ISO)
     
-    # --- Sensitivity Analysis (SA) mode: KCOR6-only sweep over baseline weeks × quiet-start offsets ---
-    # We early-return here to avoid running the (very large) normal workbook processing loop in SA mode.
+    # Sensitivity sweeps reuse the actual ordinary workbook calculation.
     if _is_sa_mode():
-        original_norm_weeks = KCOR_NORMALIZATION_WEEKS
-        original_norm_weeks_effective = KCOR_NORMALIZATION_WEEKS_EFFECTIVE
-        original_override_yobs = OVERRIDE_YOBS
+        from bootstrap_reporting import flagged
+        from contextlib import redirect_stdout, redirect_stderr
+        from tempfile import TemporaryDirectory
+        import io
+        global _DATASET_THETA_ESTIMATION_WINDOWS_CACHE
+        original_dates = ENROLLMENT_DATES
+        original_yobs = OVERRIDE_YOBS
+        original_windows = _DATASET_THETA_ESTIMATION_WINDOWS_CACHE
+        original_sa = os.environ.get("SENSITIVITY_ANALYSIS")
+        original_debug = SLOPE_DEBUG_FILE
+        baseline_weeks_values = _parse_int_values_or_range(os.environ.get("SA_BASELINE_WEEKS", "")) or [2,3,4,5,6,7,8]
+        baseline_weeks_values = sorted({int(x) for x in baseline_weeks_values if int(x)>0})
+        quiet_start_offsets = _parse_int_values_or_range(os.environ.get("SA_QUIET_START_OFFSETS", "")) or [-12,-8,-4,0,4,8,12]
+        start = datetime.fromisocalendar(*map(int,KCOR6_QUIET_START_ISO.split("-")),1)
+        end_iso = KCOR6_QUIET_END_ISO
+        results, details, fit_warnings = {}, [], {}
         try:
-            baseline_weeks_values = [2, 3, 4, 5, 6, 7, 8]
-            quiet_start_offsets = [-12, -8, -4, 0, 4, 8, 12]
-
-            # Optional overrides for fast SA runs
-            _env_baseline = str(os.environ.get("SA_BASELINE_WEEKS", "")).strip()
-            if _env_baseline:
-                parsed_baseline = _parse_int_values_or_range(_env_baseline)
-                if parsed_baseline:
-                    baseline_weeks_values = [int(x) for x in parsed_baseline if int(x) > 0]
-                    dual_print(f"[SA] Overriding baseline weeks via SA_BASELINE_WEEKS={_env_baseline} -> {baseline_weeks_values}")
-                else:
-                    dual_print(f"[SA] Warning: Could not parse SA_BASELINE_WEEKS={_env_baseline}. Using defaults: {baseline_weeks_values}")
-
-            _env_offsets = str(os.environ.get("SA_QUIET_START_OFFSETS", "")).strip()
-            if _env_offsets:
-                parsed_offsets = _parse_int_values_or_range(_env_offsets)
-                if parsed_offsets:
-                    quiet_start_offsets = [int(x) for x in parsed_offsets]
-                    dual_print(f"[SA] Overriding quiet start offsets via SA_QUIET_START_OFFSETS={_env_offsets} -> {quiet_start_offsets}")
-                else:
-                    dual_print(f"[SA] Warning: Could not parse SA_QUIET_START_OFFSETS={_env_offsets}. Using defaults: {quiet_start_offsets}")
-
-            baseline_weeks_values = sorted({int(x) for x in baseline_weeks_values if int(x) > 0})
-            quiet_start_offsets = [int(x) for x in quiet_start_offsets]
-
-            sa_results = {}
-            skip_weeks = int(DYNAMIC_HVE_SKIP_WEEKS)
-            _sa_gompertz_cfg = get_gompertz_theta_fit_config()
-
-            # Respect SA_COHORTS via ENROLLMENT_DATES override (set near the top-level env override block)
-            cohorts_to_process = ENROLLMENT_DATES if ENROLLMENT_DATES else sheets_to_process
-            OVERRIDE_YOBS = [-2]  # force all-ages only for SA
-
-            dual_print(f"[SA] Starting sensitivity analysis (KCOR6)")
-            dual_print(f"[SA] Cohorts: {cohorts_to_process}")
-            dual_print(f"[SA] Baseline weeks: {baseline_weeks_values}")
-            dual_print(f"[SA] Quiet-start offsets (weeks from {KCOR6_QUIET_START_ISO}): {quiet_start_offsets}")
-            dual_print(f"[SA] Quiet-window end fixed: {KCOR6_QUIET_END_ISO}")
-
-            # Quiet-start baseline date (Monday of KCOR6_QUIET_START_ISO)
-            try:
-                y0, w0 = [int(x) for x in str(KCOR6_QUIET_START_ISO).split("-")]
-                quiet_start_base_dt = datetime.fromisocalendar(int(y0), int(w0), 1)
-            except Exception:
-                quiet_start_base_dt = None
-
-            def _quiet_start_int_for_offset(offset_weeks: int) -> int:
-                try:
-                    if quiet_start_base_dt is None:
-                        return int(KCOR6_QUIET_START_INT)
-                    dt = quiet_start_base_dt + timedelta(weeks=int(offset_weeks))
-                    iso = dt.isocalendar()
-                    return iso_to_int(int(iso.year), int(iso.week))
-                except Exception:
-                    return int(KCOR6_QUIET_START_INT)
-            for sh in cohorts_to_process:
-                try:
-                    dual_print(f"[SA] Processing cohort {sh}")
-                    df_sa_raw = pd.read_excel(src_path, sheet_name=sh)
-                    df_sa_raw["DateDied"] = pd.to_datetime(df_sa_raw["DateDied"])
-
-                    # Filter out unreasonably large birth years (keep -1, -2)
-                    if "YearOfBirth" in df_sa_raw.columns:
-                        df_sa_raw = df_sa_raw[df_sa_raw["YearOfBirth"] <= 2020]
-                    if df_sa_raw.empty:
-                        continue
-
-                    # Parse enrollment date to filter start
-                    if "_" in sh:
-                        try:
-                            year_str, week_str = sh.split("_")
-                            enrollment_date = datetime.fromisocalendar(int(year_str), int(week_str), 1)
-                            df_sa_raw = df_sa_raw[df_sa_raw["DateDied"] >= enrollment_date]
-                        except Exception:
-                            pass
-
-                    # Limit to valid doses for this cohort
-                    dose_pairs_sa = get_dose_pairs(sh)
-                    max_dose_sa = max(max(pair) for pair in dose_pairs_sa) if dose_pairs_sa else 0
-                    valid_doses_sa = list(range(max_dose_sa + 1))
-                    df_sa_raw = df_sa_raw[df_sa_raw["Dose"].isin(valid_doses_sa)]
-
-                    # Optional speed-up: if user restricted SA_DOSE_PAIRS, only keep the doses we need
-                    if OVERRIDE_DOSE_PAIRS is not None:
-                        needed_doses = sorted({int(d) for pair in OVERRIDE_DOSE_PAIRS for d in pair})
-                        df_sa_raw = df_sa_raw[df_sa_raw["Dose"].isin(needed_doses)]
-                        if DEBUG_VERBOSE:
-                            dual_print(f"[SA] Restricting cohort {sh} to doses {needed_doses} (from SA_DOSE_PAIRS)")
-
-                    if df_sa_raw.empty:
-                        continue
-
-                    # Aggregate across sexes AND ages to compute the all-ages cohort only (YearOfBirth=-2)
-                    df_sa = df_sa_raw.groupby(["Dose", "DateDied"]).agg({
-                        "ISOweekDied": "first",
-                        "Alive": "sum",
-                        "Dead": "sum",
-                    }).reset_index()
-                    df_sa["YearOfBirth"] = -2
-
-                    df_sa = df_sa.sort_values(["Dose", "DateDied"]).reset_index(drop=True)
-                    df_sa["PT"] = df_sa["Alive"].astype(float).clip(lower=0.0)
-                    df_sa["Dead"] = df_sa["Dead"].astype(float).clip(lower=0.0)
-                    df_sa["MR"] = np.where(df_sa["PT"] > 0, df_sa["Dead"] / (df_sa["PT"] + EPS), np.nan)
-                    df_sa["t"] = df_sa.groupby(["Dose"]).cumcount().astype(float)
-
-                    # Apply moving average smoothing (adds MR_smooth; currently passthrough)
-                    df_sa = apply_moving_average(df_sa)
-
-                    # Reporting date for this cohort (1 year from enrollment)
-                    target_str = get_reporting_date(sh)
-                    if target_str:
-                        try:
-                            target_dt = pd.to_datetime(target_str)
-                        except Exception:
-                            target_dt = None
-                    else:
-                        target_dt = None
-                    dates_sorted = df_sa.drop_duplicates(subset=["DateDied"]).sort_values("DateDied")
-                    if dates_sorted.empty:
-                        continue
-                    if target_dt is not None:
-                        diffs = (dates_sorted["DateDied"] - target_dt).abs()
-                        idxmin = diffs.idxmin()
-                        report_date = dates_sorted.loc[idxmin, "DateDied"]
-                    else:
-                        report_date = dates_sorted["DateDied"].max()
-
-                    # Precompute observed cumulative hazard series per dose (independent of theta/offset)
-                    per_dose = {}
-                    for dose, g in df_sa.groupby("Dose", sort=False):
-                        g_sorted = g.sort_values("DateDied").reset_index(drop=True)
-                        t_vals = g_sorted["t"].to_numpy(dtype=float)
-                        mr_vals = g_sorted["MR"].to_numpy(dtype=float)
-                        h_raw = hazard_from_mr(np.clip(mr_vals, 0.0, 0.999))
-                        h_eff_obs = np.where(t_vals >= float(skip_weeks), h_raw, 0.0)
-                        H_obs = np.cumsum(h_eff_obs)
-                        iso_parts = g_sorted["DateDied"].dt.isocalendar()
-                        iso_int = (iso_parts.year.astype(int) * 100 + iso_parts.week.astype(int)).to_numpy(dtype=int)
-                        per_dose[int(dose)] = {
-                            "DateDied": g_sorted["DateDied"].to_numpy(),
-                            "t": t_vals,
-                            "H_obs": H_obs,
-                            "h_eff_obs": h_eff_obs,
-                            "dead": g_sorted["Dead"].to_numpy(dtype=float) if "Dead" in g_sorted.columns else np.zeros_like(t_vals, dtype=float),
-                            "iso_int": iso_int,
-                        }
-
-                    # Dose pairs to compute (optionally restricted)
-                    dose_pairs_use = dose_pairs_sa
-                    if OVERRIDE_DOSE_PAIRS is not None:
-                        dose_pairs_use = [p for p in dose_pairs_sa if p in OVERRIDE_DOSE_PAIRS]
-
-                    # Compute CH series per (offset, dose) by fitting theta on the quiet window.
-                    ch_by_offset = {}
-                    for off in quiet_start_offsets:
-                        qs_int = int(_quiet_start_int_for_offset(int(off)))
-                        ch_by_dose = {}
-                        for dose_i, d in per_dose.items():
-                            t_vals = d["t"]
-                            H_obs = d["H_obs"]
-                            h_eff_obs = d["h_eff_obs"]
-                            dead_vals = d["dead"]
-                            iso_int = d["iso_int"]
-
-                            quiet_mask_sa = (iso_int >= qs_int) & (iso_int <= int(KCOR6_QUIET_END_INT)) & (t_vals >= float(skip_weeks))
-                            t_rebased_sa = t_vals - float(skip_weeks)
-                            (_k_hat, theta_hat), diag = fit_theta0_gompertz(
-                                h_eff_obs,
-                                t_rebased_sa,
-                                quiet_mask_sa,
-                                _sa_gompertz_cfg["k_anchor_weeks"],
-                                _sa_gompertz_cfg["gamma_per_week"],
-                                deaths_arr=dead_vals,
-                            )
-                            if isinstance(diag, dict) and bool(diag.get("delta_negative_clamped", False)):
-                                dual_print(
-                                    f"[KCOR7_DELTA_NEGATIVE_CLAMPED] enroll={str(sh)}, yob=SA, dose={int(dose_i)}"
-                                )
-                            if isinstance(diag, dict) and bool(diag.get("insufficient_signal", False)):
-                                dual_print(
-                                    f"[KCOR7_INSUFFICIENT_SIGNAL] enroll={str(sh)}, yob=SA, dose={int(dose_i)}"
-                                )
-                            if isinstance(diag, dict) and bool(diag.get("insufficient_deaths", False)):
-                                qd = float(diag.get("total_quiet_deaths", np.nan))
-                                qd_str = f"{qd:.1f}" if np.isfinite(qd) else "nan"
-                                dual_print(
-                                    f"[KCOR7_INSUFFICIENT_DEATHS] enroll={str(sh)}, yob=SA, dose={int(dose_i)}, "
-                                    f"quiet_deaths={qd_str} -> theta0_applied=0.0"
-                                )
-                            if isinstance(diag, dict) and bool(diag.get("bad_fit", False)):
-                                rel = float(diag.get("relRMSE_hazard_fit", np.nan))
-                                rel_str = f"{rel:.6g}" if np.isfinite(rel) else "nan"
-                                dual_print(
-                                    f"[KCOR7_BAD_FIT] enroll={str(sh)}, yob=SA, dose={int(dose_i)}, "
-                                    f"relRMSE_hazard_fit={rel_str} -> theta0_applied=0.0"
-                                )
-                            fit_mask = diag.get("fit_mask_theta") if isinstance(diag, dict) else None
-                            if fit_mask is None or np.asarray(fit_mask).shape != t_vals.shape:
-                                fit_mask = np.asarray(quiet_mask_sa, dtype=bool)
-                            else:
-                                fit_mask = np.asarray(fit_mask, dtype=bool)
-                            theta = 0.0
-                            if isinstance(diag, dict) and bool(diag.get("success", False)) and np.isfinite(theta_hat) and float(theta_hat) >= 0.0:
-                                theta = float(theta_hat)
-                            try:
-                                H_fit = H_obs[fit_mask]
-                                if len(H_fit) >= 2 and np.isfinite(H_fit[-1]) and np.isfinite(H_fit[0]):
-                                    hspan_hobs = float(H_fit[-1] - H_fit[0])
-                                else:
-                                    hspan_hobs = np.nan
-                                rmse_h = diag.get("rmse_hazard", np.nan) if isinstance(diag, dict) else np.nan
-                                if np.isfinite(rmse_h) and np.isfinite(hspan_hobs):
-                                    relrmse_hspan = float(rmse_h / max(hspan_hobs, EPS))
-                                else:
-                                    relrmse_hspan = np.nan
-                            except Exception:
-                                relrmse_hspan = np.nan
-                            theta_pre_degenerate = float(theta)
-                            theta, sa_deg_flag, _ = _apply_theta_degenerate_guard(theta, theta_degen_cfg)
-                            if sa_deg_flag:
-                                _log_kcor7_degenerate_or_unidentifiable(
-                                    sa_deg_flag,
-                                    theta_pre_degenerate,
-                                    _k_hat,
-                                    _sa_gompertz_cfg["gamma_per_week"],
-                                    float(theta_degen_cfg.get("theta0_max", 100.0)),
-                                    str(sh),
-                                    "SA",
-                                    int(dose_i),
-                                    relrmse_hspan,
-                                    theta,
-                                    dual_print,
-                                )
-
-                            H0 = invert_gamma_frailty(H_obs, theta)
-                            h0_inc = np.diff(H0, prepend=0.0)
-                            h0_inc = np.where(t_vals >= float(skip_weeks), h0_inc, 0.0)
-                            h0_inc = np.nan_to_num(h0_inc, nan=0.0, posinf=0.0, neginf=0.0)
-                            h0_inc = np.clip(h0_inc, 0.0, None)
-                            CH = np.cumsum(h0_inc)
-
-                            ch_by_dose[dose_i] = {"DateDied": d["DateDied"], "CH": CH}
-                        ch_by_offset[int(off)] = ch_by_dose
-
-                    # Pre-merge K_raw series per (offset, dose_pair), then baseline-normalize per baseline weeks.
-                    merged_by_offset_pair = {}
-                    for off in quiet_start_offsets:
-                        ch_by_dose = ch_by_offset.get(int(off), {})
-                        for (dose_num, dose_den) in dose_pairs_use:
-                            dn, dd = int(dose_num), int(dose_den)
-                            if dn not in ch_by_dose or dd not in ch_by_dose:
-                                continue
-                            df_num = pd.DataFrame({"DateDied": ch_by_dose[dn]["DateDied"], "CH_num": ch_by_dose[dn]["CH"]})
-                            df_den = pd.DataFrame({"DateDied": ch_by_dose[dd]["DateDied"], "CH_den": ch_by_dose[dd]["CH"]})
-                            merged = pd.merge(df_num, df_den, on="DateDied", how="inner").sort_values("DateDied").reset_index(drop=True)
-                            if merged.empty:
-                                continue
-                            valid = merged["CH_den"] > EPS
-                            merged["K_raw"] = np.where(valid, merged["CH_num"] / merged["CH_den"], np.nan)
-                            merged_by_offset_pair[(int(off), dn, dd)] = merged
-
-                    for baseline_weeks in baseline_weeks_values:
-                        t0_idx = int(baseline_weeks) + skip_weeks - 1
-                        for off in quiet_start_offsets:
-                            for (dose_num, dose_den) in dose_pairs_use:
-                                dn, dd = int(dose_num), int(dose_den)
-                                merged = merged_by_offset_pair.get((int(off), dn, dd))
-                                if merged is None or merged.empty:
-                                    continue
-                                idx0 = t0_idx if len(merged) > t0_idx else 0
-                                baseline_k_raw = merged["K_raw"].iloc[idx0]
-                                if not (np.isfinite(baseline_k_raw) and baseline_k_raw > EPS):
-                                    baseline_k_raw = 1.0
-                                kcor_series = np.where(np.isfinite(merged["K_raw"]), merged["K_raw"] / baseline_k_raw, np.nan)
-
-                                diffs = (merged["DateDied"] - report_date).abs().to_numpy()
-                                idxmin = int(np.argmin(diffs)) if len(diffs) > 0 else -1
-                                kcor_val = float(kcor_series[idxmin]) if 0 <= idxmin < len(kcor_series) else np.nan
-                                if np.isfinite(kcor_val):
-                                    sa_results[(sh, dn, dd, int(baseline_weeks), int(off))] = kcor_val
-
-                except Exception as e:
-                    dual_print(f"[SA] Error processing cohort {sh}: {e}")
-                    continue
-
-            create_sa_grid_output(sa_results, out_path, dual_print, baseline_weeks_values, quiet_start_offsets)
-
-        except Exception as e:
-            print(f"\n❌ Error creating SA workbook: {e}")
-            import traceback
-            traceback.print_exc()
+            os.environ["SENSITIVITY_ANALYSIS"]="0"
+            OVERRIDE_YOBS=[-2]
+            for sh in sheets_to_process:
+                raw=pd.read_excel(src_path,sheet_name=sh)
+                raw["DateDied"]=pd.to_datetime(raw["DateDied"])
+                # Preserve the entire sheet so the ordinary estimator checks the
+                # same calendar and source histories before selecting all ages.
+                if not _all_age_source_mask(raw).any():
+                    raise ValueError(f"No supported all-ages source in {sh}")
+                ENROLLMENT_DATES=[sh]
+                report_date=pd.Timestamp(get_reporting_date(sh))
+                dual_print(f"[SA] {sh}: reporting date {report_date.date()}, source rows {len(raw)}")
+                for off in quiet_start_offsets:
+                    iso=(start+timedelta(weeks=int(off))).isocalendar()
+                    start_iso=f"{iso.year}-{iso.week:02d}"
+                    _DATASET_THETA_ESTIMATION_WINDOWS_CACHE=[dict(start_iso=start_iso,end_iso=end_iso,
+                        start_int=iso_label_to_int(start_iso),end_int=iso_label_to_int(end_iso),label="SA shifted quiet window")]
+                    with TemporaryDirectory() as temp:
+                        with redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
+                            rows=process_workbook(src_path,os.path.join(temp,"ordinary.xlsx"),
+                                "ordinary.log",bootstrap_frames={sh:raw},return_rows=True, sensitivity_all_ages_only=True)
+                    residual_states = rows.attrs["sensitivity_residual_states"]
+                    rows=rows[rows.YearOfBirth.eq(-2)].copy()
+                    for num,den in get_dose_pairs(sh):
+                        pair=rows[rows.Dose_num.eq(num)&rows.Dose_den.eq(den)]
+                        endpoint=pair[pd.to_datetime(pair.Date).eq(report_date)]
+                        for bw in baseline_weeks_values:
+                            # Re-anchor the same ordinary unanchored trajectory.
+                            date=_parse_enrollment_date(sh)+timedelta(weeks=int(bw)+DYNAMIC_HVE_SKIP_WEEKS-1)
+                            ref=pair[pd.to_datetime(pair.Date).eq(date)]
+                            key = (sh, num, den, int(bw), int(off))
+                            value=np.nan;status="unavailable"
+                            if len(endpoint)==len(ref)==1:
+                                a=float(endpoint.KCOR_unanchored.iloc[0]);b=float(ref.KCOR_unanchored.iloc[0])
+                                if np.isfinite(_finite_hazard_ratio(a,b)) and endpoint.unanchored_normalization_status.eq("ok").all() and ref.unanchored_normalization_status.eq("ok").all():
+                                    value=_finite_hazard_ratio(a,b);status="ok"
+                                    compared = pd.concat([endpoint, ref], ignore_index=True)
+                                    arm_status = compared[["theta0_status_num", "theta0_status_den"]].fillna("").astype(str)
+                                    labels = sorted({s.strip() for s in arm_status.to_numpy().flat
+                                                     if s.strip() and s.strip().lower() != "ok"})
+                                    if arm_status.apply(lambda col: col.str.strip().eq("")).any().any():
+                                        labels.append("fit status unavailable")
+                                    if labels or flagged(compared, unanchored=True).any():
+                                        status = "fit_flagged (audit-only)"
+                                        fit_warnings[key] = ", ".join(labels) or "fit flagged"
+                            results[key]=value
+                            details.append(dict(enrollment=sh,dose_num=num,dose_den=den,reference_weeks=int(bw),
+                                quiet_start_offset=int(off),quiet_start=start_iso,quiet_end=end_iso,
+                                report_date=str(report_date.date()),reference_date=str(pd.Timestamp(date).date()),
+                                kcor=value,status=status,
+                                fit_warning=fit_warnings.get(key, ""),
+                                residual_screen_num=residual_states.get((sh, -2, num), "unavailable"),
+                                residual_screen_den=residual_states.get((sh, -2, den), "unavailable"),
+                                fit_num=endpoint.theta0_status_num.iloc[0] if len(endpoint)==1 else "",
+                                fit_den=endpoint.theta0_status_den.iloc[0] if len(endpoint)==1 else ""))
+                    dual_print(f"[SA] {sh} offset {off}: ordinary fit complete")
+            cell_details = pd.DataFrame(details)
+            create_sa_grid_output(results,out_path,dual_print,baseline_weeks_values,quiet_start_offsets,fit_warnings,cell_details)
+            cell_details.to_csv(os.path.join(output_dir,"KCOR_SA_cells.csv"),index=False)
         finally:
-            # Restore globals even if SA sweep fails mid-run
-            KCOR_NORMALIZATION_WEEKS = original_norm_weeks
-            KCOR_NORMALIZATION_WEEKS_EFFECTIVE = original_norm_weeks_effective
-            OVERRIDE_YOBS = original_override_yobs
+            ENROLLMENT_DATES=original_dates
+            OVERRIDE_YOBS=original_yobs
+            _DATASET_THETA_ESTIMATION_WINDOWS_CACHE=original_windows
+            SLOPE_DEBUG_FILE=original_debug
+            if original_sa is None: os.environ.pop("SENSITIVITY_ANALYSIS",None)
+            else: os.environ["SENSITIVITY_ANALYSIS"]=original_sa
+            xls.close()
             log_file_handle.close()
-
         return pd.DataFrame()
 
     for sh in sheets_to_process:
         dual_print(f"[Info] Processing sheet: {sh}")
-        df = pd.read_excel(src_path, sheet_name=sh)
+        df = pd.read_excel(src_path, sheet_name=sh) if bootstrap_frames is None else bootstrap_frames[sh].copy()
         # prep
         df["DateDied"] = pd.to_datetime(df["DateDied"])
         # (Removed temporary diagnostics)
@@ -6613,6 +6358,22 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
         # but keep the iteration number for output sheet naming.
         effective_sheet_name = (mc_enrollment_label or "2022_06") if MONTE_CARLO_MODE else sh
         
+        # Capture provenance and roster before any filtering. Producer inputs
+        # declare the planned non-original draw count; external inputs without
+        # metadata use their explicitly supplied iteration IDs.
+        mc_source_metadata = {}
+        if MONTE_CARLO_MODE:
+            # Legacy workbooks encode the draw in the numeric sheet name.
+            # Normalize it before fitting so estimates and diagnostics use the same key.
+            if "mc_id" not in df.columns and sh.isdigit():
+                df["mc_id"] = int(sh)
+            mc_source_metadata = _mc_metadata_by_draw(df, sh)
+            if "mc_id" in df:
+                mc_unidentified_rows += int(df.mc_id.isna().sum())
+            mc_input_draws.update(mc_source_metadata)
+            mc_planned_draw_counts.update(
+                m["MCPlannedDraws"] for m in mc_source_metadata.values()
+                if "MCPlannedDraws" in m)
         # Debug: Check input data columns and values
         if MONTE_CARLO_MODE:
             dual_print(f"[DEBUG] Input data for sheet {sh}:")
@@ -6643,16 +6404,6 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
         if MONTE_CARLO_MODE and "YearOfBirth" not in df.columns:
             df["YearOfBirth"] = -2
         
-        # Filter out unreasonably large birth years (keep -1 for "not available", -2 for all ages in MC mode)
-        if MONTE_CARLO_MODE:
-            # In MC mode, keep the requested raw birth-year range plus optional aggregate rows.
-            df = df[df["YearOfBirth"] <= 2020]
-            aggregate_mask = df["YearOfBirth"].isin(SPECIAL_AGGREGATE_YOBS) if MC_INCLUDE_AGGREGATES else pd.Series(False, index=df.index)
-            df = df[aggregate_mask | ((df["YearOfBirth"] >= MC_YOB_START) & (df["YearOfBirth"] <= MC_YOB_END))]
-            dual_print(f"[DEBUG] Monte Carlo mode: Filtered to YOB {MC_YOB_START}-{MC_YOB_END} (aggregates={MC_INCLUDE_AGGREGATES}): {len(df)} rows")
-        else:
-            df = df[df["YearOfBirth"] <= 2020]
-        
         # Filter to start from enrollment date
         if MONTE_CARLO_MODE:
             # In MC mode, all iterations share a single enrollment cohort (default 2022_06; override via MC_ENROLLMENT_DATE)
@@ -6661,23 +6412,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
             df = df[df["DateDied"] >= enrollment_date]
             dual_print(f"[DEBUG] Monte Carlo mode: Using enrollment date {enrollment_date.strftime('%m/%d/%Y')} ({enrollment_date_str}) for iteration {sh}")
             dual_print(f"[DEBUG] Filtered to start from enrollment date: {len(df)} rows")
-        elif "_" in sh:
-            # Normal mode: parse enrollment date from sheet name (format: YYYY_WW)
-            year_str, week_str = sh.split("_")
-            enrollment_year = int(year_str)
-            enrollment_week = int(week_str)
-            # Convert ISO week to date more accurately
-            # Note: datetime and timedelta are already imported at module level
-            # ISO week 24 of 2021 should be around June 14, 2021
-            # Let's use a more precise calculation
-            jan1 = datetime(enrollment_year, 1, 1)
-            # Find the first Monday of the year (ISO week 1)
-            days_to_monday = (7 - jan1.weekday()) % 7
-            if days_to_monday == 0 and jan1.weekday() != 0:
-                days_to_monday = 7
-            first_monday = jan1 + timedelta(days=days_to_monday)
-            # Calculate the start of the specified ISO week
-            enrollment_date = first_monday + timedelta(weeks=enrollment_week-1)
+        elif re.fullmatch(r"\d{4}[_-]\d{1,2}", sh):
+            enrollment_date = _parse_enrollment_date(sh)
             df = df[df["DateDied"] >= enrollment_date]
             dual_print(f"[DEBUG] Filtered to start from enrollment date {enrollment_date.strftime('%m/%d/%Y')}: {len(df)} rows")
             # SA pre-check: ensure max(start)+max(length) does not exceed available data window
@@ -6697,11 +6433,17 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                 except Exception:
                     pass
         
-        # Apply debug age filter (skip in MC mode since YearOfBirth=-2 is always used)
-        if YEAR_RANGE and not MONTE_CARLO_MODE:
-            start_year, end_year = YEAR_RANGE
-            df = df[(df["YearOfBirth"].isin(SPECIAL_AGGREGATE_YOBS)) | ((df["YearOfBirth"] >= start_year) & (df["YearOfBirth"] <= end_year))]
-            dual_print(f"[DEBUG] Filtered to {len(df)} rows for ages {start_year}-{end_year}")
+        else:
+            enrollment_date = df["DateDied"].min()
+
+        if not MONTE_CARLO_MODE and os.environ.get("KCOR_BOOTSTRAP_LAYOUT","disjoint")=="disjoint":
+            future = df["YearOfBirth"] > pd.Timestamp(enrollment_date).year
+            if future.any():
+                xls.close()
+                log_file_handle.close()
+                raise ValueError(f"Birth year after enrollment in {sh}: {sorted(df.loc[future,'YearOfBirth'].unique())}")
+        source_horizon = df["DateDied"].max()
+
         
         # Apply sheet-specific dose filtering
         if MONTE_CARLO_MODE:
@@ -6718,6 +6460,121 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
             df = df[df["Dose"].isin(valid_doses)]
             dual_print(f"[DEBUG] Filtered to doses {valid_doses} (max dose {max_dose}): {len(df)} rows")
         
+        # Validate source cells before age bucketing or sex/DCCI aggregation.
+        # Normal fixed-cohort sheets have one declared calendar horizon.
+        source_bad = {}
+        aggregate_bad = {}
+        mc_available, mc_coverage, mc_horizons = {}, {}, {}
+        if MONTE_CARLO_MODE:
+            df, source_bad, aggregate_bad, mc_available, mc_coverage = _prepare_mc_population(
+                df, enrollment_date, layout, total_scope, dual_print, sh)
+            mc_horizons = df.groupby("mc_id").DateDied.max().to_dict() if "mc_id" in df else {None: df.DateDied.max()}
+            # This only limits individual age/ASMR reporting, not the direct
+            # aggregate source just prepared from the complete raw history.
+            aggregate_mask = df["YearOfBirth"].isin(SPECIAL_AGGREGATE_YOBS) if MC_INCLUDE_AGGREGATES else pd.Series(False, index=df.index)
+            df = df[aggregate_mask | df.YearOfBirth.between(MC_YOB_START, MC_YOB_END)]
+            dual_print(f"[DEBUG] Monte Carlo mode: Display YOB {MC_YOB_START}-{MC_YOB_END} (aggregates={MC_INCLUDE_AGGREGATES}): {len(df)} rows")
+        else:
+            from fixed_cohort_history import invalid_components, aggregate_reconciliation
+            source_bad = invalid_components(df, enrollment_date, source_horizon, layout)
+            if layout=="disjoint":
+                aggregate_bad, _ = aggregate_reconciliation(df,total_scope)
+                if total_scope=="exhaustive":
+                    for (age,dose), reasons in list(source_bad.items()):
+                        if age in SPECIAL_AGGREGATE_YOBS:
+                            continue
+                        for total_age in (-2,-60):
+                            if (total_age==-60 and age<1960) or not ((df.YearOfBirth==total_age)&(df.Dose==dose)).any():
+                                continue
+                            aggregate_bad.setdefault((total_age,dose),[]).extend(reasons)
+                for key,reasons in aggregate_bad.items():
+                    source_bad.setdefault(key,[]).extend(reasons)
+            for key, reasons in source_bad.items():
+                dual_print(f"[WARN] KCOR_SOURCE_HISTORY,EnrollmentDate={sh},yob={key[0]},dose={key[1]},reason={reasons}")
+            if history_policy == "allow_exits":
+                exit_totals = {}
+                component_keys = ["YearOfBirth", "Dose"] + [c for c in ("Sex", "DCCI") if c in df]
+                for key, component in df.groupby(component_keys, sort=False, dropna=False):
+                    pair = tuple(key[:2])
+                    if pair in source_bad:
+                        continue
+                    component = component.sort_values("DateDied")
+                    alive = component["Alive"].to_numpy(float)
+                    dead = component["Dead"].to_numpy(float)
+                    exits = float(np.maximum(alive[:-1] - dead[:-1] - alive[1:], 0.).sum())
+                    exit_totals[pair] = exit_totals.get(pair, 0.) + exits
+                for (age, dose), exits in exit_totals.items():
+                    dual_print(f"[KCOR_NONDEATH_EXITS] EnrollmentDate={sh},yob={age},dose={dose},count={exits:g}")
+
+        # Complete extracts may reconstruct a missing total dose by dose.
+        # Partial extracts without a supplied inclusive total represent only
+        # the available disjoint ages; never mix those with supplied full totals.
+        supplied_total = df.YearOfBirth.eq(-2)
+        available_only = not MONTE_CARLO_MODE and layout=="disjoint" and total_scope=="partial" and not supplied_total.any()
+        available_ages_by_sheet[effective_sheet_name] = available_only
+        # Coverage describes the raw supplied source groups, before bucketing
+        # or display filtering. An explicit zero opening risk is a recorded
+        # group, not a missing age/dose cell.
+        coverage={}
+        if available_only:
+            components=df[(df.YearOfBirth>0)|(df.YearOfBirth==-1)]
+            for dose_id,part in components.groupby("Dose"):
+                ages=sorted(int(a) for a in part.YearOfBirth.unique())
+                opening=part[part.DateDied.eq(pd.Timestamp(enrollment_date))].groupby("YearOfBirth").Alive.sum()
+                zeros=sorted(int(a) for a,n in opening.items() if n==0)
+                coverage[dose_id]=(",".join(map(str,ages)) or "none",",".join(map(str,zeros)) or "none")
+        available_coverage_by_sheet[effective_sheet_name]=coverage
+        def source_draw(draw):
+            # Legacy one-iteration sheets may receive their mc_id only when
+            # reporting rows; the validated source was keyed by None.
+            return None if None in mc_available else draw
+        def is_available(draw=None):
+            return mc_available.get(source_draw(draw), False) if MONTE_CARLO_MODE else available_only
+        def coverage_for(age,dose,draw=None):
+            if age != -2 or not is_available(draw):
+                return ("", "")
+            return (mc_coverage.get(source_draw(draw),{}) if MONTE_CARLO_MODE else coverage).get(dose,("none","none"))
+        def add_pair_coverage(rows):
+            draws = rows.mc_id if MONTE_CARLO_MODE and "mc_id" in rows else [None] * len(rows)
+            for side in ("num","den"):
+                entries=[coverage_for(age,dose,draw) for age,dose,draw in zip(rows.YearOfBirth,rows["Dose_"+side],draws)]
+                rows["population_age_groups_"+side]=[x[0] for x in entries]
+                rows["population_zero_enrollment_groups_"+side]=[x[1] for x in entries]
+            applies=rows.YearOfBirth.eq(-2)&np.asarray([is_available(draw) for draw in draws],dtype=bool)
+            rows["population_coverage_status"]=np.where(applies,np.where(rows.population_age_groups_num.eq(rows.population_age_groups_den),"same_supplied_age_groups","different_supplied_age_groups"),"")
+            return rows
+        def population_label(age,draw=None):
+            label = year_of_birth_label(age, is_available(draw) or (age==-3 and total_scope=="partial"))
+            if MONTE_CARLO_MODE:
+                label = _mc_population_label(label, age, mc_source_metadata.get(draw, {}))
+            return label
+        reconstruct_missing = not supplied_total.any() or (layout=="disjoint" and total_scope=="exhaustive")
+        if not MONTE_CARLO_MODE and reconstruct_missing:
+            if supplied_total.any():
+                missing_doses = ~df.Dose.isin(df.loc[supplied_total,"Dose"])
+                source = df[missing_doses & ((df.YearOfBirth>0)|(df.YearOfBirth==-1))]
+            else:
+                source = df[_all_age_source_mask(df)]
+            if not source.empty:
+                aggregate = source.groupby(["Dose","DateDied"], as_index=False).agg(
+                    ISOweekDied=("ISOweekDied","first"), Alive=("Alive","sum"), Dead=("Dead","sum"))
+                aggregate["YearOfBirth"] = -2
+                for (age,dose), reasons in list(source_bad.items()):
+                    if ((source.YearOfBirth==age)&(source.Dose==dose)).any():
+                        source_bad.setdefault((-2,dose),[]).extend(reasons)
+                df = pd.concat([df,aggregate],ignore_index=True)
+        if YEAR_RANGE and not MONTE_CARLO_MODE:
+            start_year, end_year = YEAR_RANGE
+            df = df[df["YearOfBirth"].isin(SPECIAL_AGGREGATE_YOBS) | df["YearOfBirth"].between(start_year,end_year)]
+            dual_print(f"[DEBUG] Filtered displayed ages to {start_year}-{end_year}")
+
+        # The sensitivity sweep needs only the all-ages output. Once the full
+        # source calendar and every source history have been validated, avoid
+        # fitting unrelated ages when an explicit inclusive source is available.
+        # For reconstructed all ages retain all source components.
+        if sensitivity_all_ages_only and (df["YearOfBirth"].eq(-2).any() or os.environ.get("KCOR_BOOTSTRAP_LAYOUT", "disjoint") == "table8"):
+            df = df[_all_age_source_mask(df)].copy()
+
         # Aggregate across sexes for each dose/date/age combination
         # Optionally bucket YearOfBirth into AGE_RANGE-year bins (e.g., 10 -> 1920, 1930, ...)
         # In MC mode, apply bucketing to individual birth years but preserve YOB=-2 (all ages)
@@ -6738,38 +6595,94 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
             aggregate_mask = df["YearOfBirth"].isin(SPECIAL_AGGREGATE_YOBS) if MC_INCLUDE_AGGREGATES else pd.Series(False, index=df.index)
             df = df[aggregate_mask | df["YearOfBirth"].isin(mc_yob_buckets)]
             dual_print(f"[DEBUG] Monte Carlo mode: Filtered to YOB buckets {mc_yob_buckets} (aggregates={MC_INCLUDE_AGGREGATES}): {len(df)} rows")
-        # In MC mode, group by ISOweekDied (not DateDied) to avoid duplicate rows per week
-        # DateDied can vary within the same ISOweekDied, causing duplicates
-        if MONTE_CARLO_MODE:
-            # CRITICAL FIX: Include mc_id in groupby for Monte Carlo mode
-            groupby_cols_agg = ["YearOfBirth", "Dose", "ISOweekDied"]
-            if "mc_id" in df.columns:
-                groupby_cols_agg = ["mc_id"] + groupby_cols_agg
-            df = df.groupby(groupby_cols_agg).agg({
-                "DateDied": "first",  # Take first DateDied for this ISOweekDied
-                "Alive": "sum",
-                "Dead": "sum"
-            }).reset_index()
-        else:
-            # CRITICAL FIX: Include mc_id in groupby for Monte Carlo mode
-            groupby_cols_agg2 = ["YearOfBirth", "Dose", "DateDied"]
-            if MONTE_CARLO_MODE and "mc_id" in df.columns:
-                groupby_cols_agg2 = ["mc_id"] + groupby_cols_agg2
-            df = df.groupby(groupby_cols_agg2).agg({
-                "ISOweekDied": "first",
-                "Alive": "sum",
-                "Dead": "sum"
-            }).reset_index()
+        # Use the validated calendar for aggregation in both modes.
+        # MC labels have already been canonicalized and contradictions recorded
+        # before any source aggregation; do not merge distinct dates by label.
+        groupby_cols_agg2 = ["YearOfBirth", "Dose", "DateDied"]
+        if MONTE_CARLO_MODE and "mc_id" in df.columns:
+            groupby_cols_agg2 = ["mc_id"] + groupby_cols_agg2
+        df = df.groupby(groupby_cols_agg2).agg({
+            "ISOweekDied": "first",
+            "Alive": "sum",
+            "Dead": "sum"
+        }).reset_index()
         # Suppress debug message in MC mode (always aggregated, not informative)
         if not MONTE_CARLO_MODE:
             dual_print(f"[DEBUG] Aggregated across sexes: {len(df)} rows")
         
+        # A genuinely exhausted cohort may omit its all-zero suffix. Make
+        # this support boundary explicit for the reporting calendar, without
+        # inventing deaths or treating an incomplete positive-risk suffix as zero.
+        if not MONTE_CARLO_MODE:
+            exhausted_suffixes = []
+            for (age, dose), group in df.groupby(["YearOfBirth", "Dose"], sort=False):
+                last = group.sort_values("DateDied").iloc[-1]
+                if last.DateDied < source_horizon and last.Alive == last.Dead:
+                    dates = pd.date_range(last.DateDied + pd.Timedelta(weeks=1), source_horizon, freq="7D")
+                    exhausted_suffixes.append(pd.DataFrame({"YearOfBirth": age, "Dose": dose,
+                        "DateDied": dates, "ISOweekDied": dates.strftime("%G-%V"), "Alive": 0, "Dead": 0}))
+            if exhausted_suffixes:
+                df = pd.concat([df, *exhausted_suffixes], ignore_index=True)
+        else:
+            # The same verified-exhaustion rule, using each replicate's own
+            # raw-source reporting horizon rather than another run's horizon.
+            exhausted_suffixes = []
+            groups = ["mc_id", "YearOfBirth", "Dose"] if "mc_id" in df else ["YearOfBirth", "Dose"]
+            for key, group in df.groupby(groups, sort=False):
+                draw = key[0] if len(key) == 3 else None
+                age, dose = key[-2:]
+                last = group.sort_values("DateDied").iloc[-1]
+                horizon = mc_horizons.get(draw)
+                if horizon is not None and last.DateDied < horizon and last.Alive == last.Dead:
+                    dates = pd.date_range(last.DateDied + pd.Timedelta(weeks=1), horizon, freq="7D")
+                    suffix = pd.DataFrame({"YearOfBirth": age, "Dose": dose, "DateDied": dates,
+                                           "ISOweekDied": dates.strftime("%G-%V"), "Alive": 0, "Dead": 0})
+                    if len(key) == 3:
+                        suffix["mc_id"] = draw
+                    exhausted_suffixes.append(suffix)
+            if exhausted_suffixes:
+                df = pd.concat([df, *exhausted_suffixes], ignore_index=True)
         df = df.sort_values(["YearOfBirth","Dose","DateDied"]).reset_index(drop=True)
         # person-time proxy and MR (internal probability per week)
         df["PT"]   = df["Alive"].astype(float).clip(lower=0.0)
         df["Dead"] = df["Dead"].astype(float).clip(lower=0.0)
-        df["MR"]   = np.where(df["PT"] > 0, df["Dead"]/(df["PT"] + EPS), np.nan)
-        df["t"]    = df.groupby(["YearOfBirth","Dose"]).cumcount().astype(float)
+        df["MR"]   = np.where(df["PT"] > 0, df["Dead"]/df["PT"], np.nan)
+        time_group_cols = ["YearOfBirth", "Dose"]
+        if MONTE_CARLO_MODE and "mc_id" in df.columns:
+            time_group_cols = ["mc_id"] + time_group_cols
+        df["t"] = (df["DateDied"] - pd.Timestamp(enrollment_date)).dt.total_seconds() / (7 * 86400.)
+        calendar_bad = {key for key, g in df.groupby(time_group_cols, sort=False)
+                        if not _complete_week_history(g.sort_values("DateDied")["t"])}
+        # Translate invalid source cells into their fitted age group.
+        risk_accounting_bad = set()
+        iso_calendar_bad = set()
+        for key, reasons in source_bad.items():
+            age, dose = key[-2:]
+            if MONTE_CARLO_MODE and age not in SPECIAL_AGGREGATE_YOBS and not MC_YOB_START <= age <= MC_YOB_END:
+                # A hidden component has already invalidated its reconstructed
+                # or exhaustive total. It cannot invalidate a displayed bucket
+                # merely because the two ages share that bucket's label.
+                continue
+            bucket = age
+            if kcor6_enabled_effective and int(AGE_RANGE or 1) > 1 and age >= 0:
+                bucket = (int(age) // int(AGE_RANGE)) * int(AGE_RANGE)
+            bucket_key = key[:-2] + (bucket, dose)
+            calendar_bad.add(bucket_key)
+            if MONTE_CARLO_MODE and any("discordant ISOweekDied and DateDied" in reason for _, reason in reasons):
+                iso_calendar_bad.add(bucket_key)
+            if any("death-only accounting" in reason or (MONTE_CARLO_MODE and reason in (
+                    "invalid component risk/death counts", "unexplained component risk-set increase")) for _, reason in reasons):
+                risk_accounting_bad.add(bucket_key)
+        # If reconstructing an aggregate, an absent component week cannot
+        # become an apparently valid aggregate count.
+        aggregate_source = df[_all_age_source_mask(df, missing_only=True)]
+        for key, g in aggregate_source.groupby(time_group_cols, sort=False):
+            if key in calendar_bad:
+                aggregate_key = (key[0], -2, key[-1]) if len(key) == 3 else (-2, key[-1])
+                calendar_bad.add(aggregate_key)
+                if key in risk_accounting_bad:
+                    risk_accounting_bad.add(aggregate_key)
+
 
         # -------------------------------------------------------------------
         # KCOR 6.0 (gamma-frailty) fits in quiet window
@@ -6783,43 +6696,9 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
         # KCOR6 fits run in all modes (including Monte Carlo).
         if kcor6_enabled_effective:
             try:
-                # In Monte Carlo mode, use ISOweekDied directly if available (more accurate than deriving from DateDied)
-                if MONTE_CARLO_MODE and "ISOweekDied" in df.columns:
-                    # Parse ISOweekDied format (e.g., "2021-24" or "2021_24")
-                    def parse_iso_week(iso_str):
-                        try:
-                            if pd.isna(iso_str):
-                                return np.nan
-                            iso_str = str(iso_str).strip()
-                            # Handle both "-" and "_" separators
-                            parts = iso_str.replace('_', '-').split('-')
-                            if len(parts) >= 2:
-                                year = int(parts[0])
-                                week = int(parts[1])
-                                return iso_to_int(year, week)
-                        except Exception as e:
-                            if MONTE_CARLO_MODE:
-                                dual_print(f"[DEBUG] Failed to parse ISO week '{iso_str}': {e}")
-                            pass
-                        return np.nan
-                    iso_int_series = df["ISOweekDied"].apply(parse_iso_week).astype(float)
-                    # Debug: show sample of parsed ISO weeks
-                    if MONTE_CARLO_MODE:
-                        sample_iso = df["ISOweekDied"].head(5).tolist()
-                        sample_parsed = iso_int_series.head(5).tolist()
-                        dual_print(f"[DEBUG] Sample ISOweekDied values: {sample_iso}")
-                        dual_print(f"[DEBUG] Sample parsed ISO int values: {sample_parsed}")
-                        dual_print(f"[DEBUG] Quiet window: {KCOR6_QUIET_START_ISO} ({iso_label_to_int(KCOR6_QUIET_START_ISO)}) to {KCOR6_QUIET_END_ISO} ({iso_label_to_int(KCOR6_QUIET_END_ISO)})")
-                        valid_count = np.sum(np.isfinite(iso_int_series))
-                        dual_print(f"[DEBUG] Valid ISO int values: {valid_count}/{len(iso_int_series)}")
-                        if valid_count > 0:
-                            iso_min = int(np.nanmin(iso_int_series))
-                            iso_max = int(np.nanmax(iso_int_series))
-                            dual_print(f"[DEBUG] ISO int range in data: {iso_min} to {iso_max}")
-                else:
-                    # Normal mode: derive from DateDied
-                    iso_parts = df["DateDied"].dt.isocalendar()
-                    iso_int_series = (iso_parts.year.astype(int) * 100 + iso_parts.week.astype(int))
+                # Both per-age fits and presentation use the same calendar.
+                iso_parts = df["DateDied"].dt.isocalendar()
+                iso_int_series = (iso_parts.year.astype(int) * 100 + iso_parts.week.astype(int))
             except Exception as e:
                 if MONTE_CARLO_MODE:
                     dual_print(f"[DEBUG] Exception creating iso_int_series: {e}")
@@ -6894,7 +6773,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                 t_vals = g_sorted["t"].to_numpy(dtype=float)
                 mr_vals = g_sorted["MR"].to_numpy(dtype=float)
                 dead_vals = g_sorted["Dead"].to_numpy(dtype=float) if "Dead" in g_sorted.columns else np.zeros_like(t_vals, dtype=float)
-                hazard_obs = hazard_from_mr(np.clip(mr_vals, 0.0, 0.999))
+                hazard_obs = hazard_from_mr(mr_vals)
                 hazard_eff = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), hazard_obs, 0.0)
                 H_obs = np.cumsum(hazard_eff)
                 
@@ -6935,6 +6814,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     _gcf["k_anchor_weeks"],
                     _gcf["gamma_per_week"],
                     deaths_arr=dead_vals,
+                    risk_arr=g_sorted["Alive"].to_numpy(float),
+                    iso_week=iso_int,
+                    history_complete=((int(mc_id_fit), int(yob), int(dose)) if MONTE_CARLO_MODE and mc_id_fit is not None
+                                      else (int(yob), int(dose))) not in calendar_bad,
                 )
                 fit_mask = diag.get("fit_mask_theta") if isinstance(diag, dict) else None
                 if fit_mask is None or np.asarray(fit_mask).shape != t_vals.shape:
@@ -7048,7 +6931,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         theta0_raw,
                         k_hat,
                         _gcf["gamma_per_week"],
-                        float(theta_degen_cfg.get("theta0_max", 100.0)),
+                        float(theta_degen_cfg.get("theta0_max", 500.0)),
                         effective_sheet_name,
                         int(yob),
                         int(dose),
@@ -7056,13 +6939,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         theta,
                         dual_print,
                     )
-                # theta==0 is an intentional identity path (no frailty correction): H0_full == H_obs.
-                H0_full = invert_gamma_frailty(H_obs, theta)
-                H0_quiet = H0_full[fit_mask]
-                t_quiet = t_vals[fit_mask]
-                
-                # Compute fit diagnostics
-                fit_diagnostics = _compute_fit_diagnostics(H0_quiet, t_quiet)
+                # Shape diagnostics are computed after the active normalization.
+                fit_diagnostics = None
 
                 # Extra diagnostics for auditability:
                 # - Hspan_Hobs: observed cumulative hazard span over quiet-window fit points
@@ -7109,6 +6987,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     theta0_status = "INSUFFICIENT_DEATHS"
                 elif insufficient_signal_flag:
                     theta0_status = "INSUFFICIENT_SIGNAL"
+                elif diag.get("theta_hit_bound", False):
+                    theta0_status = "THETA_UPPER_BOUND"
+                elif diag.get("k_hit_bound", False):
+                    theta0_status = "BASELINE_RATE_BOUND"
                 else:
                     theta0_status = "OK"
 
@@ -7130,6 +7012,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     "Hspan_Hobs": float(hspan_hobs) if np.isfinite(hspan_hobs) else np.nan,
                     "relRMSE_HobsSpan": float(relrmse_hspan) if np.isfinite(relrmse_hspan) else np.nan,
                     "relRMSE_hazard_fit": float(diag.get("relRMSE_hazard_fit", np.nan)) if isinstance(diag, dict) else np.nan,
+                    "sampling_diagnostic": {key:diag[key] for key in ("sampling_weeks","sampling_flag","sampling_min_tail","sampling_threshold","sampling_n","sampling_pearson_sum","legacy_relative_error_flag") if key in diag},
                     "theta_fit_status": diag_status,
                     "identifiability_flag": identifiability_flag,
                     "z_end": float(z_end) if np.isfinite(z_end) else np.nan,
@@ -7147,8 +7030,14 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     "delta_negative": bool(diag.get("delta_negative", False)) if isinstance(diag, dict) else False,
                     "insufficient_signal": insufficient_signal_flag,
                     "theta_hit_bound": bool(diag.get("theta_hit_bound", False)) if isinstance(diag, dict) else False,
+                    "gap_first_pass": diag.get("gap_first_pass"),
+                    "gap_seed_status": diag.get("gap_seed_status", "not_assessed"),
+                    "seed_theta_hit_bound": diag.get("seed_theta_hit_bound"),
+                    "seed_baseline_hit_bound": diag.get("seed_baseline_hit_bound"),
                     "delta_raw_values": list(diag.get("delta_raw_values", [])) if isinstance(diag, dict) else [],
                     "delta_applied_values": list(diag.get("delta_applied_values", [])) if isinstance(diag, dict) else [],
+                    "delta_raw_scale": str(diag.get("delta_raw_scale", "baseline_exposure")) if isinstance(diag, dict) else "baseline_exposure",
+                    "shape_quiet_weeks": t_vals[np.asarray(quiet_mask, bool) & fit_mask].tolist(),
                     "quiet_window_start": float(diag.get("quiet_window_start", np.nan)) if isinstance(diag, dict) else np.nan,
                     "quiet_window_end": float(diag.get("quiet_window_end", np.nan)) if isinstance(diag, dict) else np.nan,
                     "theta0_status": theta0_status,
@@ -7184,8 +7073,9 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
             try:
                 if MONTE_CARLO_MODE and not MC_INCLUDE_AGGREGATES:
                     raise StopIteration
-                # Build all-ages from individual birth years only; exclude existing aggregate/sentinel rows.
-                df_for_all_ages = df[df["YearOfBirth"] > 0].copy()
+                # Fit the same supplied or reconstructed cohort used for normalization.
+                all_ages_mask = df.YearOfBirth.eq(-2) if MONTE_CARLO_MODE else _all_age_source_mask(df)
+                df_for_all_ages = df[all_ages_mask].copy()
                 if not df_for_all_ages.empty:
                     # CRITICAL FIX: Include mc_id in groupby for Monte Carlo mode
                     groupby_all_ages_agg = ["Dose", "DateDied"]
@@ -7204,8 +7094,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     all_ages = all_ages.sort_values(sort_cols).reset_index(drop=True)
                     all_ages["PT"] = all_ages["Alive"].astype(float).clip(lower=0.0)
                     all_ages["Dead"] = all_ages["Dead"].astype(float).clip(lower=0.0)
-                    all_ages["MR"] = np.where(all_ages["PT"] > 0, all_ages["Dead"] / (all_ages["PT"] + EPS), np.nan)
-                    all_ages["t"] = all_ages.groupby(groupby_t).cumcount().astype(float)
+                    all_ages["MR"] = np.where(all_ages["PT"] > 0, all_ages["Dead"] / all_ages["PT"], np.nan)
+                    all_ages["t"] = (all_ages["DateDied"] - pd.Timestamp(enrollment_date)).dt.total_seconds() / (7 * 86400.)
 
                     iso_parts_all = all_ages["DateDied"].dt.isocalendar()
                     iso_int_all = (iso_parts_all.year.astype(int) * 100 + iso_parts_all.week.astype(int)).to_numpy(dtype=int)
@@ -7228,7 +7118,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         t_vals = g_sorted["t"].to_numpy(dtype=float)
                         mr_vals = g_sorted["MR"].to_numpy(dtype=float)
                         dead_vals = g_sorted["Dead"].to_numpy(dtype=float) if "Dead" in g_sorted.columns else np.zeros_like(t_vals, dtype=float)
-                        hazard_obs = hazard_from_mr(np.clip(mr_vals, 0.0, 0.999))
+                        hazard_obs = hazard_from_mr(mr_vals)
                         hazard_eff = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), hazard_obs, 0.0)
                         H_obs = np.cumsum(hazard_eff)
 
@@ -7242,6 +7132,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                             _gcf["k_anchor_weeks"],
                             _gcf["gamma_per_week"],
                             deaths_arr=dead_vals,
+                            risk_arr=g_sorted["Alive"].to_numpy(float),
+                            iso_week=iso_int,
+                            history_complete=((int(mc_id_all), -2, int(dose)) if MONTE_CARLO_MODE and mc_id_all is not None
+                                              else (-2, int(dose))) not in calendar_bad and _complete_week_history(t_vals),
                         )
                         fit_mask = diag.get("fit_mask_theta") if isinstance(diag, dict) else None
                         if fit_mask is None or np.asarray(fit_mask).shape != t_vals.shape:
@@ -7329,7 +7223,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                                 theta0_raw,
                                 k_hat,
                                 _gcf["gamma_per_week"],
-                                float(theta_degen_cfg.get("theta0_max", 100.0)),
+                                float(theta_degen_cfg.get("theta0_max", 500.0)),
                                 effective_sheet_name,
                                 -2,
                                 int(dose),
@@ -7338,13 +7232,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                                 dual_print,
                             )
 
-                        # theta==0 is an intentional identity path (no frailty correction): H0_full == H_obs.
-                        H0_full = invert_gamma_frailty(H_obs, theta)
-                        H0_quiet = H0_full[fit_mask]
-                        t_quiet = t_vals[fit_mask]
+                        # Shape diagnostics are computed after active normalization.
                         
                         # Compute fit diagnostics
-                        fit_diagnostics = _compute_fit_diagnostics(H0_quiet, t_quiet)
+                        fit_diagnostics = None
 
                         try:
                             if len(t_fit) >= 1 and np.isfinite(k_hat) and np.isfinite(theta):
@@ -7386,6 +7277,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                             theta0_status = "INSUFFICIENT_DEATHS"
                         elif insufficient_signal_flag:
                             theta0_status = "INSUFFICIENT_SIGNAL"
+                        elif diag.get("theta_hit_bound", False):
+                            theta0_status = "THETA_UPPER_BOUND"
+                        elif diag.get("k_hit_bound", False):
+                            theta0_status = "BASELINE_RATE_BOUND"
                         else:
                             theta0_status = "OK"
                         params_dict = {
@@ -7406,6 +7301,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                             "Hspan_Hobs": float(hspan_hobs) if np.isfinite(hspan_hobs) else np.nan,
                             "relRMSE_HobsSpan": float(relrmse_hspan) if np.isfinite(relrmse_hspan) else np.nan,
                             "relRMSE_hazard_fit": float(diag.get("relRMSE_hazard_fit", np.nan)) if isinstance(diag, dict) else np.nan,
+                    "sampling_diagnostic": {key:diag[key] for key in ("sampling_weeks","sampling_flag","sampling_min_tail","sampling_threshold","sampling_n","sampling_pearson_sum","legacy_relative_error_flag") if key in diag},
                             "theta_fit_status": diag_status,
                             "identifiability_flag": identifiability_flag,
                             "z_end": float(z_end) if np.isfinite(z_end) else np.nan,
@@ -7423,8 +7319,14 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                             "delta_negative": bool(diag.get("delta_negative", False)) if isinstance(diag, dict) else False,
                             "insufficient_signal": insufficient_signal_flag,
                             "theta_hit_bound": bool(diag.get("theta_hit_bound", False)) if isinstance(diag, dict) else False,
-                            "delta_raw_values": list(diag.get("delta_raw_values", [])) if isinstance(diag, dict) else [],
+                            "gap_first_pass": diag.get("gap_first_pass"),
+                    "gap_seed_status": diag.get("gap_seed_status", "not_assessed"),
+                    "seed_theta_hit_bound": diag.get("seed_theta_hit_bound"),
+                    "seed_baseline_hit_bound": diag.get("seed_baseline_hit_bound"),
+                    "delta_raw_values": list(diag.get("delta_raw_values", [])) if isinstance(diag, dict) else [],
                             "delta_applied_values": list(diag.get("delta_applied_values", [])) if isinstance(diag, dict) else [],
+                            "delta_raw_scale": str(diag.get("delta_raw_scale", "baseline_exposure")) if isinstance(diag, dict) else "baseline_exposure",
+                            "shape_quiet_weeks": t_vals[np.asarray(quiet_mask, bool) & fit_mask].tolist(),
                             "quiet_window_start": float(diag.get("quiet_window_start", np.nan)) if isinstance(diag, dict) else np.nan,
                             "quiet_window_end": float(diag.get("quiet_window_end", np.nan)) if isinstance(diag, dict) else np.nan,
                             "theta0_status": theta0_status,
@@ -7700,8 +7602,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
         # Czech-specific MR correction removed; use raw MR moving forward
         mr_used = df["MR"]
 
-        # Clip to avoid log(0) and ensure numerical stability
-        df["hazard_raw"] = hazard_from_mr(np.clip(mr_used, 0.0, 0.999))
+        # Exact integrated hazard, with exhausted risk sets flagged.
+        df["hazard_raw"] = hazard_from_mr(mr_used)
         
         # Optional NPH correction: apply configured wave preprocessing before inversion
         covid_cfg = get_covid_correction_config()
@@ -7717,8 +7619,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
         
         # Build all-ages cohort (YearOfBirth = -2) at hazard stage if missing.
         build_all_ages_hazard = not (MONTE_CARLO_MODE and not MC_INCLUDE_AGGREGATES)
-        if build_all_ages_hazard and -2 not in df["YearOfBirth"].values:
-            df_for_agg = df[df["YearOfBirth"] > 0].copy()
+        if build_all_ages_hazard and not MONTE_CARLO_MODE:
+            df_for_agg = df[_all_age_source_mask(df, missing_only=True)].copy()
             if not df_for_agg.empty:
                 groupby_cols = ["Dose", "DateDied"]
                 if MONTE_CARLO_MODE and "mc_id" in df_for_agg.columns:
@@ -7731,7 +7633,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                 }).reset_index()
                 all_ages_agg["MR"] = np.where(
                     all_ages_agg["PT"] > 0,
-                    all_ages_agg["Dead"] / (all_ages_agg["PT"] + EPS),
+                    all_ages_agg["Dead"] / all_ages_agg["PT"],
                     np.nan
                 )
                 sort_cols = ["Dose", "DateDied"]
@@ -7740,9 +7642,9 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     sort_cols = ["mc_id"] + sort_cols
                     groupby_for_t = ["mc_id", "Dose"]
                 all_ages_agg = all_ages_agg.sort_values(sort_cols)
-                all_ages_agg["t"] = all_ages_agg.groupby(groupby_for_t).cumcount().astype(float)
+                all_ages_agg["t"] = (all_ages_agg["DateDied"] - pd.Timestamp(enrollment_date)).dt.total_seconds() / (7 * 86400.)
                 all_ages_agg["YearOfBirth"] = -2
-                all_ages_agg["hazard_raw"] = hazard_from_mr(np.clip(all_ages_agg["MR"].to_numpy(dtype=float), 0.0, 0.999))
+                all_ages_agg["hazard_raw"] = hazard_from_mr(all_ages_agg["MR"].to_numpy(dtype=float))
                 all_ages_agg["MR_adj"] = all_ages_agg["MR"]
                 all_ages_agg["slope"] = 0.0
                 all_ages_agg["scale_factor"] = 1.0
@@ -7993,16 +7895,16 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
         #   H0(t)    = (exp(theta * H_obs(t)) - 1) / theta
         #   hazard_adj(t) := H0(t) - H0(t-1)
         #
-        # NOTE: This applies to the age-stratified cohorts present in df (YoB != -2).
-        # The YoB=-2 "All Ages" KCOR rows are computed inside build_kcor_rows() and
-        # will be migrated in the next step.
+        # Normalize every cohort present in df, including YoB=-2 and each
+        # Monte Carlo draw. The reporting path reuses these trajectories.
         # -------------------------------------------------------------------
         kcor6_norm_ok = False
         if kcor6_enabled_effective:
             try:
                 n_rows = int(len(df))
-                Hobs_all = np.zeros(n_rows, dtype=float)
-                hadj_all = np.zeros(n_rows, dtype=float)
+                Hobs_all = np.full(n_rows, np.nan)
+                hadj_all = np.full(n_rows, np.nan)
+                norm_status = np.full(n_rows, "ok", dtype=object)
 
                 # CRITICAL FIX: Include mc_id in groupby for Monte Carlo mode
                 groupby_norm = ["YearOfBirth", "Dose"]
@@ -8019,76 +7921,114 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     idx = g_sorted.index.to_numpy(dtype=int)
 
                     t_vals = g_sorted["t"].to_numpy(dtype=float)
-                    h_raw = np.nan_to_num(
-                        g_sorted["hazard_raw"].to_numpy(dtype=float),
-                        nan=0.0,
-                        posinf=0.0,
-                        neginf=0.0,
-                    )
-
-                    # Observed cumulative hazard (skip-week rule)
-                    h_eff_obs = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), h_raw, 0.0)
-                    H_obs = np.cumsum(h_eff_obs)
-
-                    # Theta from quiet-window fit (fallback to 0.0 if missing/failed)
-                    theta = 0.0
-                    # In Monte Carlo mode, include mc_id in the lookup key
-                    if MONTE_CARLO_MODE and mc_id_norm is not None:
-                        params = kcor6_params_map.get((effective_sheet_name, int(mc_id_norm), int(yob), int(dose)), None)
-                    else:
-                        params = kcor6_params_map.get((sh, int(yob), int(dose)), None)
-                    if isinstance(params, dict):
-                        th = params.get("theta_applied", params.get("theta_hat", params.get("theta0_hat", np.nan)))
-                        ok = bool(params.get("success", False))
-                        if ok and np.isfinite(th) and float(th) >= 0.0:
-                            theta = float(th)
-
-                    # Depletion-neutralized cumulative hazard + increments
-                    H0 = invert_gamma_frailty(H_obs, theta)
-
-                    # NPH correction is applied after gamma-frailty inversion in
-                    # cumulative-hazard space, relative to the fitted no-wave Gompertz
-                    # baseline path.  Only cohorts with a valid k_hat are corrected.
-                    if covid_cfg is not None and bool(covid_cfg.get("apply_correction", False)):
-                        alpha_nph = float(covid_cfg["apply_alpha"])
-                        nph_k_hat = float(params.get("k_hat", np.nan)) if isinstance(params, dict) else np.nan
-                        nph_gamma = _gcf_nph["gamma_per_week"]
-                        t_reb = t_vals - float(DYNAMIC_HVE_SKIP_WEEKS)
-                        H0, _nph_diag = apply_nph_correction_post_inversion(
-                            H0,
-                            t_vals,
-                            g_sorted["DateDied"].to_numpy(),
-                            theta,
-                            alpha_nph,
-                            covid_cfg["start_dt"],
-                            covid_cfg["end_dt"],
-                            nph_k_hat,
-                            nph_gamma,
-                            t_rebased=t_reb,
+                    if key in calendar_bad or not _complete_week_history(t_vals):
+                        norm_status[idx] = ("invalid_iso_calendar" if key in iso_calendar_bad else "invalid_aggregate_counts" if key in aggregate_bad else "invalid_risk_history" if key in risk_accounting_bad else "missing_week_history")
+                        dual_print(f"[WARN] KCOR_{norm_status[idx[0]].upper()},EnrollmentDate={sh},yob={yob},dose={dose}")
+                        continue
+                    try:
+                        t_vals = g_sorted["t"].to_numpy(dtype=float)
+                        h_raw = np.nan_to_num(
+                            g_sorted["hazard_raw"].to_numpy(dtype=float),
+                            nan=0.0,
+                            posinf=np.inf,
+                            neginf=np.inf,
                         )
-                        if _nph_diag.get("correction_mode") not in ("identity", "skipped_missing_params", "no_wave_points"):
-                            dual_print(
-                                f"[NPH_POST_INV] enroll={sh} yob={yob} dose={dose} "
-                                f"alpha={alpha_nph:.4f} k_hat={nph_k_hat:.6g} "
-                                f"f_min={_nph_diag.get('f_min', float('nan')):.4f} "
-                                f"f_max={_nph_diag.get('f_max', float('nan')):.4f} "
-                                f"max_abs_H_change={_nph_diag.get('max_abs_change', float('nan')):.6g} "
-                                f"wave_points={_nph_diag.get('wave_points', 0)} "
-                                f"corrected={_nph_diag.get('corrected_points', 0)} "
-                                f"skipped_nonpos={_nph_diag.get('skipped_nonpositive_excess', 0)}"
+
+                        # Zero opening risk means there is no observed hazard,
+                        # not that the cumulative hazard stays flat. Retain the
+                        # supported prefix and mark the remainder unavailable.
+                        exhausted = np.maximum.accumulate(g_sorted["Alive"].to_numpy(float) <= 0.)
+                        h_eff_obs = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), h_raw, 0.0)
+                        h_eff_obs[exhausted] = np.nan
+                        H_obs = np.cumsum(h_eff_obs)
+                        Hobs_all[idx] = H_obs
+
+                        # Theta from quiet-window fit (fallback to 0.0 if missing/failed)
+                        theta = 0.0
+                        # In Monte Carlo mode, include mc_id in the lookup key
+                        if MONTE_CARLO_MODE and mc_id_norm is not None:
+                            params = kcor6_params_map.get((effective_sheet_name, int(mc_id_norm), int(yob), int(dose)), None)
+                        else:
+                            params = kcor6_params_map.get((sh, int(yob), int(dose)), None)
+                        if isinstance(params, dict):
+                            th = params.get("theta_applied", params.get("theta_hat", params.get("theta0_hat", np.nan)))
+                            ok = bool(params.get("success", False))
+                            if ok and np.isfinite(th) and float(th) >= 0.0:
+                                theta = float(th)
+
+                        # Depletion-neutralized cumulative hazard + increments
+                        H0 = invert_gamma_frailty(H_obs, theta)
+
+                        # NPH correction is applied after gamma-frailty inversion in
+                        # cumulative-hazard space, relative to the fitted no-wave Gompertz
+                        # baseline path.  Only cohorts with a valid k_hat are corrected.
+                        invalid_points = np.flatnonzero(~np.isfinite(H0))
+                        valid_end = int(invalid_points[0]) if invalid_points.size else len(H0)
+                        if covid_cfg is not None and bool(covid_cfg.get("apply_correction", False)) and valid_end:
+                            alpha_nph = float(covid_cfg["apply_alpha"])
+                            nph_k_hat = float(params.get("k_hat", np.nan)) if isinstance(params, dict) else np.nan
+                            nph_gamma = _gcf_nph["gamma_per_week"]
+                            t_reb = t_vals - float(DYNAMIC_HVE_SKIP_WEEKS)
+                            corrected_prefix, _nph_diag = apply_nph_correction_post_inversion(
+                                H0[:valid_end],
+                                t_vals[:valid_end],
+                                g_sorted["DateDied"].to_numpy()[:valid_end],
+                                theta,
+                                alpha_nph,
+                                covid_cfg["start_dt"],
+                                covid_cfg["end_dt"],
+                                nph_k_hat,
+                                nph_gamma,
+                                t_rebased=t_reb[:valid_end],
+                                observed_cumhaz=H_obs[:valid_end],
                             )
+                            H0[:valid_end] = corrected_prefix
+                            if not MONTE_CARLO_MODE:
+                                report_key = (effective_sheet_name_for_processing, int(yob), int(dose))
+                                if report_key in kcor6_params_map:
+                                    kcor6_params_map[report_key]["wave_deficit_report"] = {
+                                        "mode": _nph_diag.get("correction_mode", "unavailable"),
+                                        "wave_points": _nph_diag.get("wave_points", 0),
+                                        "deficit_weeks": _nph_diag.get("deficit_weeks", np.nan),
+                                        "zero_excess_weeks": _nph_diag.get("skipped_nonpositive_excess", np.nan)}
+                            if _nph_diag.get("correction_mode") not in ("identity", "skipped_missing_params", "no_wave_points"):
+                                dual_print(
+                                    f"[NPH_POST_INV] enroll={sh} yob={yob} dose={dose} "
+                                    f"alpha={alpha_nph:.4f} k_hat={nph_k_hat:.6g} "
+                                    f"f_min={_nph_diag.get('f_min', float('nan')):.4f} "
+                                    f"f_max={_nph_diag.get('f_max', float('nan')):.4f} "
+                                    f"max_abs_H_change={_nph_diag.get('max_abs_change', float('nan')):.6g} "
+                                    f"wave_points={_nph_diag.get('wave_points', 0)} "
+                                    f"corrected={_nph_diag.get('corrected_points', 0)} "
+                                    f"skipped_nonpos={_nph_diag.get('skipped_nonpositive_excess', 0)} "
+                                    f"deficit_weeks={_nph_diag.get('deficit_weeks', 'unavailable')}"
+                                )
 
-                    h0_inc = np.diff(H0, prepend=0.0)
-                    # Enforce skip-week rule and numeric safety
-                    h0_inc = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), h0_inc, 0.0)
-                    h0_inc = np.nan_to_num(h0_inc, nan=0.0, posinf=0.0, neginf=0.0)
-                    h0_inc = np.clip(h0_inc, 0.0, None)
+                        h0_inc = np.diff(H0, prepend=0.0)
+                        # Enforce skip-week rule and numeric safety
+                        h0_inc = np.where(t_vals >= float(DYNAMIC_HVE_SKIP_WEEKS), h0_inc, 0.0)
+                        h0_inc[exhausted] = np.nan
+                        h0_inc = np.where(np.maximum.accumulate(~np.isfinite(h0_inc)), np.nan, h0_inc)
+                        h0_inc = np.clip(h0_inc, 0.0, None)
 
-                    Hobs_all[idx] = H_obs
-                    hadj_all[idx] = h0_inc
+                        unavailable = ~np.isfinite(h0_inc)
+                        norm_status[idx[unavailable]] = "numerical_range_unavailable"
+                        norm_status[idx[exhausted]] = "risk_set_exhausted"
+                        if exhausted.any():
+                            dual_print(f"[WARN] KCOR_RISK_SET_EXHAUSTED,EnrollmentDate={sh},yob={yob},dose={dose},first_week={t_vals[np.flatnonzero(exhausted)[0]]}")
+                        if unavailable.any():
+                            dual_print(f"[WARN] KCOR_NUMERICAL_RANGE,EnrollmentDate={sh},yob={yob},dose={dose},first_week={t_vals[np.flatnonzero(unavailable)[0]]}")
+                        Hobs_all[idx] = H_obs
+                        hadj_all[idx] = h0_inc
+                    except Exception as exc:
+                        norm_status[idx] = "normalization_failed"
+                        hadj_all[idx] = np.nan
+                        dual_print(f"[WARN] KCOR_NORMALIZATION_FAILED,EnrollmentDate={sh},yob={yob},dose={dose},error={exc}")
 
                 # Overwrite hazard_adj with KCOR6 baseline-hazard increments
                 df["hazard_adj"] = hadj_all
+                df["numerical_range_unavailable"] = ~np.isfinite(hadj_all)
+                df["normalization_status"] = norm_status
 
                 # For outputs: CH_actual becomes observed cumulative hazard H_obs
                 df["CH_actual"] = Hobs_all
@@ -8100,11 +8040,13 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
 
                 kcor6_norm_ok = True
             except Exception as _e_kcor6_norm:
-                # Fall back to slope-based hazard_adj if anything goes wrong.
-                try:
-                    dual_print(f"[WARN] KCOR6_NORMALIZATION_FAILED,EnrollmentDate={sh},error={_e_kcor6_norm}")
-                except Exception:
-                    pass
+                # Fail closed even if the sheet-wide normalization setup fails.
+                df["hazard_adj"] = np.nan
+                df["CH_actual"] = np.nan
+                df["normalization_status"] = "normalization_failed"
+                df["numerical_range_unavailable"] = True
+                kcor6_norm_ok = True
+                dual_print(f"[WARN] KCOR6_NORMALIZATION_FAILED,EnrollmentDate={sh},error={_e_kcor6_norm}")
 
         # Backward compatibility: keep 'hazard' as the adjusted hazard used in KCOR
         df["hazard"] = df["hazard_adj"]
@@ -8121,6 +8063,9 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
         if MONTE_CARLO_MODE and "mc_id" in df.columns:
             groupby_ch = ["mc_id"] + groupby_ch
         df["CH"] = df.groupby(groupby_ch) ["hazard_eff"].cumsum()
+        if kcor6_norm_ok:
+            _update_normalized_shape_diagnostics(df, kcor6_params_map, effective_sheet_name,
+                                                 _gcf_nph["gamma_per_week"])
 
         # Debug: print CH_raw vs CH_adj for specific cohort on request
         try:
@@ -8193,6 +8138,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     "t": "first",
                 }).reset_index().sort_values(["DateDied", "YearOfBirth"]) 
             )
+            dose_data["cumPT"] = dose_data.groupby("YearOfBirth")["PT"].cumsum()
             # Collect minimal columns for NC
             if not dose_data.empty:
                 tmp = dose_data[["DateDied","YearOfBirth","CH","t"]].copy()
@@ -8207,6 +8153,9 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     "EnrollmentDate": effective_sheet_name,
                     "Date": row["DateDied"].date(),
                     "YearOfBirth": row["YearOfBirth"],
+                    "population_label": population_label(row["YearOfBirth"]),
+                    "population_age_groups": coverage_for(row["YearOfBirth"],dose)[0],
+                    "population_zero_enrollment_groups": coverage_for(row["YearOfBirth"],dose)[1],
                     "Dose": dose,
                     "ISOweek": row["ISOweekDied"],
                     "Dead": row["Dead"],
@@ -8218,7 +8167,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     "adj_cum_hazard": row["CH"],
                     "Slope": slope_val,
                     "Cum_deaths": row["cumD_unadj"],
-                    "Cumu_Person_Time": row["PT"],
+                    "Cumu_Person_Time": row["cumPT"],
                     "Time_Index": row["t"]
                 })
         
@@ -8264,6 +8213,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
             kcor6_params_map_for_build,
             iteration_number=iteration_num_for_mc_id,
         )
+        out_sh = _flag_unavailable_normalization(out_sh, df, effective_sheet_name)
         # Check if mc_id is preserved in output
         if MONTE_CARLO_MODE:
             if not out_sh.empty:
@@ -8284,71 +8234,40 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                 on=merge_keys,
                 how="left"
             )
-        all_out.append(out_sh)
-        
-        # For Monte Carlo mode: collect KCOR values at the cohort reporting date for summary
+        if "normalization_status" in out_sh and "KCOR_ns" in out_sh:
+            out_sh.loc[out_sh.normalization_status.isin(["missing_week_history", "invalid_risk_history", "invalid_aggregate_counts", "invalid_iso_calendar", "risk_set_exhausted"]), "KCOR_ns"] = np.nan
+        out_sh["risk_history_policy"] = history_policy
+        out_sh["aggregate_scope"] = total_scope
+        if MONTE_CARLO_MODE and "mc_id" not in df and sh.isdigit():
+            out_sh["mc_id"] = int(sh)
+        if MONTE_CARLO_MODE and "mc_id" in out_sh:
+            out_sh["population_label"] = [population_label(age, draw) for age, draw in zip(out_sh.YearOfBirth, out_sh.mc_id)]
+        else:
+            out_sh["population_label"] = out_sh.YearOfBirth.map(population_label)
+        out_sh = add_pair_coverage(out_sh)
         if MONTE_CARLO_MODE:
-            out_sh_copy = out_sh.copy()
-            out_sh_copy["Date"] = pd.to_datetime(out_sh_copy["Date"])
-            target_date_str = get_reporting_date(effective_sheet_name) or "2022-12-31"
-            target_date = pd.to_datetime(target_date_str)
-            # Find closest date to target
-            if not out_sh_copy.empty:
-                # Allow a one-year buffer beyond the target year (e.g., 2022->2023, 2023->2024)
-                year_cap = int(target_date.year) + 1
-                out_sh_window = out_sh_copy[out_sh_copy["Date"].dt.year <= year_cap]
-                if not out_sh_window.empty:
-                    # In MC mode, find closest date per iteration (mc_id) to preserve all iterations
-                    if "mc_id" in out_sh_window.columns:
-                        # Group by mc_id and find closest date for each iteration
-                        mc_id_vals = sorted(out_sh_window["mc_id"].dropna().unique())
-                        for mc_id_val in mc_id_vals:
-                            iter_data = out_sh_window[out_sh_window["mc_id"] == mc_id_val]
-                            if iter_data.empty:
-                                dual_print(f"[WARNING] No data found for iteration {int(mc_id_val) + 1} (mc_id={mc_id_val})")
-                                continue
-                            diffs = (iter_data["Date"] - target_date).abs()
-                            idx_closest = diffs.idxmin()
-                            closest_date = iter_data.loc[idx_closest, "Date"]
-                            # Collect data for all dose pairs at closest date for this iteration
-                            closest_data = iter_data[iter_data["Date"] == closest_date]
-                            for _, row in closest_data.iterrows():
-                                iteration_id = int(row["mc_id"])
-                                mc_summary_data.append({
-                                    "Iteration": iteration_id,
-                                    "Dose_num": row["Dose_num"],
-                                    "Dose_den": row["Dose_den"],
-                                    "YearOfBirth": row["YearOfBirth"],
-                                    "Date": row["Date"],
-                                    "KCOR": row["KCOR"],
-                                    "CI_lower": row.get("CI_lower", np.nan),
-                                    "CI_upper": row.get("CI_upper", np.nan)
-                                })
-                    else:
-                        # Fallback: no mc_id column (backward compatibility)
-                        diffs = (out_sh_window["Date"] - target_date).abs()
-                        idx_closest = diffs.idxmin()
-                        closest_date = out_sh_window.loc[idx_closest, "Date"]
-                        # Collect data for all dose pairs at closest date
-                        closest_data = out_sh_window[out_sh_window["Date"] == closest_date]
-                        for _, row in closest_data.iterrows():
-                            # Use sheet name as iteration (backward compatibility)
-                            iteration_id = int(sh) if sh.isdigit() else sh
-                            mc_summary_data.append({
-                                "Iteration": iteration_id,
-                                "Dose_num": row["Dose_num"],
-                                "Dose_den": row["Dose_den"],
-                                "YearOfBirth": row["YearOfBirth"],
-                                "Date": row["Date"],
-                                "KCOR": row["KCOR"],
-                                "CI_lower": row.get("CI_lower", np.nan),
-                                "CI_upper": row.get("CI_upper", np.nan)
-                            })
+            # Preserve numeric labels for pairing while exposing the category
+            # semantics and source provenance in the weekly output.
+            draws = out_sh["mc_id"].map(lambda d: mc_source_metadata.get(d, {}))
+            for col in MC_METADATA_COLUMNS:
+                if col in {c for m in mc_source_metadata.values() for c in m}:
+                    out_sh[col] = draws.map(lambda m: m.get(col, np.nan))
+            if "MCDoseCap" in out_sh:
+                for side in ("num", "den"):
+                    out_sh[f"Dose_{side}_label"] = [
+                        _mc_dose_label(dose, metadata.get("MCDoseCap"))
+                        for dose, metadata in zip(out_sh[f"Dose_{side}"], draws)]
+        if MONTE_CARLO_MODE:
+            from bootstrap_reporting import annotate_residual_screen
+            annotate_residual_screen(out_sh, kcor6_params_map,
+                                     mc_batched="mc_id" in df.columns)
+        all_out.append(out_sh)
         
         # Collect per-pair deaths details for new output sheet
         pair_details = build_kcor_o_deaths_details(df, effective_sheet_name)
         if not pair_details.empty:
-            pair_deaths_all.append(pair_details)
+            pair_details["population_label"] = pair_details.YearOfBirth.map(population_label)
+            pair_deaths_all.append(add_pair_coverage(pair_details))
 
     # Combine all results
     combined = pd.concat(all_out, ignore_index=True)
@@ -8364,6 +8283,29 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
     
     # Now sort after ensuring Date is datetime type
     combined = combined.sort_values(["EnrollmentDate","YearOfBirth","Dose_num","Dose_den","Date"])
+    if not MONTE_CARLO_MODE:
+        combined.attrs["gap_first_pass"] = {key: params.get("gap_first_pass")
+            for key, params in kcor6_params_map.items() if len(key) == 3}
+        combined.attrs["gap_seed_status"] = {key: params.get("gap_seed_status") for key,params in kcor6_params_map.items() if len(key)==3}
+        from bootstrap_reporting import annotate_residual_screen
+        residual_states = annotate_residual_screen(combined, kcor6_params_map)
+        if sensitivity_all_ages_only:
+            combined.attrs["sensitivity_residual_states"] = residual_states
+        combined.attrs["wave_deficit_diagnostics"] = [
+            dict(EnrollmentDate=key[0], YearOfBirth=key[1], Dose=key[2], **params["wave_deficit_report"])
+            for key,params in kcor6_params_map.items() if len(key)==3 and "wave_deficit_report" in params]
+    if return_rows:
+        xls.close()
+        log_file_handle.close()
+        return combined
+    if not MONTE_CARLO_MODE:
+        import bootstrap_reporting
+        from types import SimpleNamespace
+        combined = bootstrap_reporting.attach(SimpleNamespace(**globals()), combined,
+                                               src_path, sheets_to_process, dual_print)
+
+
+    manufacturer_results = {} if MONTE_CARLO_MODE or NEGATIVE_CONTROL_MODE else _manufacturer_results(src_path,sheets_to_process,dual_print)
 
     # Negative control mode: output summarized KCOR by (EnrollmentDate, YoB1, YoB2=YoB1+10, Dose)
     if int(NEGATIVE_CONTROL_MODE) == 1:
@@ -8378,19 +8320,12 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                 data_sheet = combined[combined["EnrollmentDate"] == sheet_name]
                 if data_sheet.empty:
                     continue
-                # pick closest date to target; else latest
-                if target_dt is not None:
-                    diffs = (data_sheet["Date"] - target_dt)
-                    # robust absolute difference for older pandas versions
-                    idxmin = int(np.argmin(np.abs(diffs.to_numpy())))
-                    report_date = data_sheet.iloc[idxmin]["Date"]
-                else:
-                    report_date = data_sheet["Date"].max()
-                end_data = data_sheet[data_sheet["Date"] == report_date]
+                # Respect the requested date even if its endpoint is unavailable.
+                report_date = target_dt if target_dt is not None else data_sheet["Date"].max()
                 # doses present in by_dose_nc for this sheet
                 doses = sorted(by_dose_nc[by_dose_nc["EnrollmentDate"] == sheet_name]["Dose"].unique()) if not by_dose_nc.empty else []
                 # age pairs YoB1 in 1920..1980, YoB2=YoB1+10
-                yob_all = sorted([y for y in end_data["YearOfBirth"].unique() if y > 0])
+                yob_all = sorted([y for y in by_dose_nc.loc[by_dose_nc["EnrollmentDate"] == sheet_name,"YearOfBirth"].unique() if y > 0])
                 for yob1 in range(1920, 1990, 10):
                     yob2 = yob1 + 10
                     if yob1 not in yob_all or yob2 not in yob_all:
@@ -8401,27 +8336,29 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         if ts["YearOfBirth"].nunique() != 2 or ts.empty:
                             continue
                         # Align by date and compute ratio
-                        pivot = ts.pivot_table(index="DateDied", columns="YearOfBirth", values="CH")
-                        pivot = pivot.dropna()
+                        pivot = ts.pivot_table(index="DateDied", columns="YearOfBirth", values="CH", dropna=False)
                         if pivot.empty or yob1 not in pivot.columns or yob2 not in pivot.columns:
                             continue
                         pivot = pivot.sort_index()
-                        # Choose t0 index (KCOR_NORMALIZATION_WEEKS_EFFECTIVE from start)
-                        t0_idx = min(KCOR_NORMALIZATION_WEEKS_EFFECTIVE, len(pivot) - 1) if len(pivot) > 0 else 0
-                        k_raw = pivot[yob1] / pivot[yob2]
-                        baseline = k_raw.iloc[t0_idx] if len(k_raw) > t0_idx and np.isfinite(k_raw.iloc[t0_idx]) and k_raw.iloc[t0_idx] > EPS else 1.0
-                        k_series = k_raw / baseline
-                        # pick KCOR at reporting date (~closest available)
-                        # closest row to report_date
-                        td = (pivot.index - report_date)
-                        idx_closest = int(np.argmin(np.abs(td.to_numpy())))
-                        k_val = float(k_series.iloc[idx_closest]) if len(k_series) > idx_closest else np.nan
+                        ref = ts.loc[ts["t"] == KCOR_NORMALIZATION_WEEKS_EFFECTIVE]
+                        dates_ref = ref.groupby("DateDied")["YearOfBirth"].nunique()
+                        dates_ref = dates_ref[dates_ref == 2].index
+                        k_raw = pd.Series(_finite_hazard_ratio(pivot[yob1], pivot[yob2]), index=pivot.index)
+                        baseline = k_raw.get(dates_ref[0], np.nan) if len(dates_ref) == 1 else np.nan
+                        anchor_valid = bool(np.isfinite(baseline) and baseline > 0)
+                        raw_val = float(k_raw.get(pd.Timestamp(report_date), np.nan))
+                        k_val = _finite_hazard_ratio(raw_val, baseline)
                         neg_rows.append({
                             "EnrollmentDate": sheet_name,
                             "YoB1": yob1,
                             "YoB2": yob2,
                             "Dose": int(dose),
-                            "KCOR": k_val
+                            "KCOR": k_val,
+                            "KCOR_anchored": k_val,
+                            "KCOR_unanchored": raw_val,
+                            "ReportDate": report_date,
+                            "endpoint_status": "ok" if np.isfinite(k_val) else "unavailable",
+                            "anchor_status": "ok" if anchor_valid else ("missing_reference_week" if len(dates_ref) != 1 else "undefined_reference_ratio")
                         })
             neg_df = pd.DataFrame(neg_rows)
             # Write next to cohort outputs: ../data/Czech/negative_control_test_summary.xlsx
@@ -8510,18 +8447,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
             # Filter to reporting date - now report_date is guaranteed to be a valid date in the data
             end_data = sheet_data_all[sheet_data_all["Date"] == report_date]
             
-            # If no ASMR rows at exact report_date, find closest ASMR date and include those rows
-            asmr_rows_all = sheet_data_all[sheet_data_all["YearOfBirth"] == 0]
-            asmr_at_report = end_data[end_data["YearOfBirth"] == 0]
-            if not asmr_rows_all.empty and len(asmr_at_report) == 0:
-                # Find closest ASMR date to report_date
-                asmr_diffs = (asmr_rows_all["Date"] - report_date).abs()
-                closest_asmr_idx = asmr_diffs.idxmin()
-                closest_asmr_date = asmr_rows_all.loc[closest_asmr_idx, "Date"]
-                # Add ASMR rows at closest date to end_data
-                asmr_at_closest = asmr_rows_all[asmr_rows_all["Date"] == closest_asmr_date]
-                end_data = pd.concat([end_data, asmr_at_closest], ignore_index=True)
-            
+            # Never substitute a pooled estimate from a different reporting date.
+
             # Get dose pairs for this specific sheet
             dose_pairs = get_dose_pairs(sheet_name)
             
@@ -8670,7 +8597,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                             kcor_ns_str = "-" if not (isinstance(kcor_ns_val, (int, float)) and np.isfinite(kcor_ns_val)) else f"{kcor_ns_val:.4f}"
 
                         # Age label for output
-                        age_label = year_of_birth_label(age)
+                        age_label = year_of_birth_label(age, available_ages_by_sheet.get(sheet_name,False))
+                        if age==-2 and available_ages_by_sheet.get(sheet_name,False):
+                            row=age_data.iloc[0]
+                            dual_print(f"    [Population coverage] dose {dose_num}: {row.population_age_groups_num} (recorded zero: {row.population_zero_enrollment_groups_num}); dose {dose_den}: {row.population_age_groups_den} (recorded zero: {row.population_zero_enrollment_groups_den}); {row.population_coverage_status}")
 
                         # KCOR6 mode: suppress slope parameter extraction/printing (no slope6/slope8).
                         if kcor6_enabled_effective:
@@ -8823,7 +8753,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         kb_den = np.nan
                         tau_den = np.nan
                     
-                    age_label = year_of_birth_label(age)
+                    age_label = year_of_birth_label(age, available_ages_by_sheet.get(sheet_name,False))
                     
                     # Format ka, kb values for numerator and denominator (3 significant digits)
                     def format_param(val):
@@ -8873,68 +8803,23 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         # Just show the ka/kb/tau values, no parameter details in parentheses
                         dual_print(f"  {age_label:15} | {kcor_val:8.4f} [{ci_lower:.3f}, {ci_upper:.3f}] | {kcor_ns_str:>7} | {abnormal_marker:>1} | {ka_num_str} {kb_num_str} {tau_num_str} {ka_den_str} {kb_den_str} {tau_den_str}")
 
-            # --- Print M/P KCOR summaries by decades when available ---
-            # Print once per sheet (not once per dose-pair) to avoid repeated blocks in the console/log.
-            try:
-                # Choose appropriate MFG sheet per cohort
-                mfg_sheet_map = {
-                    "2021_24": (2, "MFG_MP_2021_24_D2_decades"),
-                    "2022_06": (3, "MFG_MP_2022_06_D3_decades"),
-                    "2022_47": (4, "MFG_MP_2022_47_D4_decades"),
-                }
-                if sheet_name in mfg_sheet_map:
-                    mp_dose_num, mfg_sheet_name = mfg_sheet_map[sheet_name]
-                    # Read back the just-written sheet from tmp_path if possible; else from out_path after move
-                    # Since we're in reporting before write, recompute quickly from combined data would be heavy.
-                    # Instead, try to compute on the fly from CMR MFG sheet.
-                    # We fallback to reading from input CMR workbook directly.
-                    def _read_cmr_mfg(base_sheet: str, dnum: int):
-                        try:
-                            src = pd.ExcelFile(src_path)
-                            return pd.read_excel(src, sheet_name=f"{base_sheet}_MFG_D{dnum}")
-                        except Exception:
-                            return pd.DataFrame()
-                    dfm = _read_cmr_mfg(sheet_name, mp_dose_num)
-                    if not dfm.empty:
-                        # Bucket by decades and print last-available KCOR per decade
-                        dfm["DateDied"] = pd.to_datetime(dfm["DateDied"], errors='coerce')
-                        dfm = dfm[dfm["DateDied"].notna()]
-                        dfm["YearOfBirth"] = pd.to_numeric(dfm["YearOfBirth"], errors='coerce').fillna(-1).astype(int)
-                        dfm["Decade"] = (dfm["YearOfBirth"] // 10) * 10
-                        # Aggregate
-                        agg = dfm.groupby(["Decade","MFG","DateDied"]).agg({"Alive":"sum","Dead":"sum"}).reset_index()
-                        agg = agg.sort_values(["Decade","MFG","DateDied"])\
-                                 .reset_index(drop=True)
-                        agg["PT"] = agg["Alive"].astype(float).clip(lower=0.0)
-                        agg["MR"] = np.where(agg["PT"] > 0, agg["Dead"]/(agg["PT"] + EPS), np.nan)
-                        agg["t"] = agg.groupby(["Decade","MFG"]).cumcount().astype(float)
-                        agg["hazard_raw"] = hazard_from_mr(agg["MR"].to_numpy())
-                        agg["hazard_eff"] = np.where(agg["t"] >= float(DYNAMIC_HVE_SKIP_WEEKS), agg["hazard_raw"], 0.0)
-                        agg["CH"] = agg.groupby(["Decade","MFG"]) ['hazard_eff'].cumsum()
-                        dual_print(f"\nM/P by decades (Dose {mp_dose_num})")
-                        dual_print("-" * 50)
-                        for dec, gdec in agg.groupby("Decade", sort=True):
-                            gm = gdec[gdec["MFG"]=='M'][["DateDied","CH"]]
-                            gp = gdec[gdec["MFG"]=='P'][["DateDied","CH"]]
-                            merged = pd.merge(gm, gp, on="DateDied", suffixes=("_M","_P"), how="inner").sort_values("DateDied")
-                            if merged.empty:
-                                continue
-                            t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(merged) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-                            valid = merged["CH_P"] > EPS
-                            merged["K_raw_MP"] = np.where(valid, merged["CH_M"] / merged["CH_P"], np.nan)
-                            k0 = merged["K_raw_MP"].iloc[t0_idx]
-                            if not (np.isfinite(k0) and k0 > EPS):
-                                k0 = 1.0
-                            merged["KCOR_MP"] = np.where(np.isfinite(merged["K_raw_MP"]), merged["K_raw_MP"] / k0, np.nan)
-                            # pick closest to report_date
-                            td = (merged["DateDied"] - report_date)
-                            idx = int(np.nanargmin(np.abs(td.values.astype('timedelta64[D]').astype(float)))) if len(merged)>0 else -1
-                            if idx >= 0:
-                                val = float(merged["KCOR_MP"].iloc[idx])
-                                dual_print(f"  {int(dec)}: M/P KCOR = {val:.4f}")
-            except Exception as _e_print_mfg:
-                dual_print(f"[WARN] Failed to print M/P summaries: {_e_print_mfg}")
-        
+            # Log the exact same fitted manufacturer result as the workbook.
+            for name, rows in manufacturer_results.items():
+                if rows.empty or rows.EnrollmentDate.iloc[0] != sheet_name:
+                    continue
+                dual_print(f"\n{name}: manufacturer KCOR")
+                if "Date" not in rows:
+                    dual_print(f"  unavailable: {rows.reason.iloc[0]}")
+                    continue
+                target = pd.Timestamp(get_reporting_date(sheet_name))
+                for age, group in rows.groupby("YearOfBirth"):
+                    endpoint = group[pd.to_datetime(group.Date).eq(target)]
+                    if len(endpoint) != 1 or not np.isfinite(endpoint.KCOR_MP.iloc[0]):
+                        dual_print(f"  {age}: unavailable at {target.date()}")
+                        continue
+                    row = endpoint.iloc[0]
+                    dual_print(f"  {age}: M/P KCOR = {row.KCOR_MP:.4f} [{row.CI_lower:.4f}, {row.CI_upper:.4f}] ({row.CI_method})")
+
         dual_print("="*80)
     # End of console output section (suppressed in MC mode)
 
@@ -8975,6 +8860,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                                 sheet_name = str(iteration_sheet)
                                 iteration_data_clean.to_excel(writer, index=False, sheet_name=sheet_name)
                                 dual_print(f"[MC] Wrote iteration {sheet_name} to sheet '{sheet_name}' ({len(iteration_data_clean)} rows)")
+                            else:
+                                # An empty comparison output still needs a worksheet
+                                # so the input roster can be reported with failures.
+                                iteration_data.to_excel(writer, index=False, sheet_name=str(iteration_sheet))
                     # Move temp file to final location
                     shutil.move(tmp_path, out_path)
                     dual_print(f"[MC] Wrote Monte Carlo output to {out_path}")
@@ -8987,13 +8876,12 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                     import time
                     time.sleep(0.5)
             
-            # Create MC summary
-            if mc_summary_data:
-                dual_print(f"[MC Summary] Creating summary with {len(mc_summary_data)} data points")
-                create_mc_summary(mc_summary_data, dual_print, mc_enrollment_label or "2022_06")
-            else:
-                dual_print(f"[MC Summary] WARNING: mc_summary_data is empty or None - no summary will be created")
-                dual_print(f"[MC Summary] mc_summary_data type: {type(mc_summary_data)}, value: {mc_summary_data}")
+            # Summarize the complete trajectories using a reporting week
+            # selected from the original, never from a replicate.
+            create_mc_summary(combined, dual_print, mc_enrollment_label or "2022_06",
+                              input_draws=mc_input_draws,
+                              planned_draw_counts=mc_planned_draw_counts,
+                              unidentified_rows=mc_unidentified_rows)
         else:
             # Normal mode: write combined output
             while retry_count < max_retries:
@@ -9043,7 +8931,7 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         "",
                         "4. KCOR Computation (v4.1):",
                         "   - Step 1: MR_adj = MR × exp(-slope × (t - t0))",
-                        "   - Step 2: hazard = -ln(1 - MR_adj) [clipped to 0.999]",
+                        "   - Step 2: hazard = -ln(1 - MR_adj); exhausted risk sets flagged",
                         "   - Step 3: CH = cumsum(hazard)",
                         "   - KCOR = CH_v / CH_u",
                         "",
@@ -9061,8 +8949,8 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         "    - Dose_num: Numerator dose group",
                         "    - Dose_den: Denominator dose group",
                         "    - KCOR: Hazard ratio (CH_num/CH_den) normalized to baseline (unitless)",
-                        "    - CI_lower: 95% lower confidence bound for KCOR",
-                        "    - CI_upper: 95% upper confidence bound for KCOR",
+                        "    - CI_lower: person-bootstrap percentile lower bound (ordinary mode; blank if unavailable)",
+                        "    - CI_upper: person-bootstrap percentile upper bound (ordinary mode; blank if unavailable)",
                         "    - MR_num: Weekly mortality rate (annualized per 100,000 for display)",
                         "    - MR_num: Weekly mortality rate for numerator (annualized per 100,000)",
                         "    - CH_num: Cumulative hazard for numerator (unitless)",
@@ -9159,7 +9047,14 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         # Enforce standard column order (Czech format) for consistency across all datasets
                         standard_col_order = [
                             "Date", "ISOweekDied", "KCOR", "CI_lower", "CI_upper",
-                            "EnrollmentDate", "YearOfBirth", "Dose_num", "Dose_den",
+            "KCOR_unanchored", "KCOR_anchored", "anchor_status", "anchor_date", "anchor_ratio",
+                            "CI_method", "CI_valid_draws", "CI_flagged_draws", "CI_point_flagged",
+                            "residual_screen_flag", "residual_screen_unavailable", "CI_residual_flagged_draws", "CI_residual_unavailable_draws",
+                            "CI_undefined_anchor_draws", "CI_missing_draws", "CI_pool_composition_changed_draws", "CI_population_scope_changed_draws", "CI_unanchored_lower", "CI_unanchored_upper", "CI_unanchored_valid_draws", "CI_unanchored_method", "CI_unanchored_flagged_draws", "CI_unanchored_point_flagged",
+                            "pool_contributors", "pool_expected_ages", "pool_retained_weight_fraction", "pool_composition_status",
+                            "normalization_status", "unanchored_normalization_status", "unanchored_abnormal_fit", "risk_history_policy", "aggregate_scope", "gap_assumption_status",
+                            "EnrollmentDate", "YearOfBirth", "population_label", "Dose_num", "Dose_den",
+                            "population_age_groups_num", "population_age_groups_den", "population_zero_enrollment_groups_num", "population_zero_enrollment_groups_den", "population_coverage_status",
                             "theta_num", "theta_den", "theta0_status_num", "theta0_status_den",
                             "hazard_num", "cum_hazard_num", "adj_cum_hazard_num", "t",
                             "hazard_den", "cum_hazard_den", "adj_cum_hazard_den",
@@ -9174,35 +9069,35 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         # Then write About and optional debug sheet
                         # Ensure About 'Field' and 'Value' arrays are the same length
                         # by constructing them explicitly and padding Values as needed
-                        fields = about_data["Field"]
-                        values = [
-                            VERSION,
-                            datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                            src_path,
-                            out_path,
-                            "",
-                            "",
-                            "",
-                            "",
-                            f"{KCOR_NORMALIZATION_WEEKS}",
-                            f"{SLOPE_ANCHOR_T}",
-                            f"",
-                            # removed MA params
-                            f"{YEAR_RANGE}",
-                            f"{ENROLLMENT_DATES}",
-                            f"{DEBUG_VERBOSE}",
-                            f"{OVERRIDE_DOSE_PAIRS}",
-                            f"{OVERRIDE_YOBS}",
-                        ]
-                        if len(values) < len(fields):
-                            values.extend([""] * (len(fields) - len(values)))
-                        elif len(values) > len(fields):
-                            values = values[:len(fields)]
-                        about_df = pd.DataFrame({"Field": fields, "Value": values})
+                        about_df = pd.DataFrame([
+                            ("VERSION", VERSION), ("Generated", datetime.now().isoformat(timespec="seconds")),
+                            ("Input", src_path), ("Output", out_path),
+                            ("Method", "Opening-calibrated Gompertz/gamma frailty fit; optional wave correction; anchored cumulative hazard ratio"),
+                            ("Uncertainty", "Person-bootstrap percentile intervals for ordinary fixed-cohort histories; unavailable when unsupported"),
+                            ("KCOR_NORMALIZATION_WEEKS", KCOR_NORMALIZATION_WEEKS),
+                            ("KCOR_NORMALIZATION_WEEKS_EFFECTIVE", KCOR_NORMALIZATION_WEEKS_EFFECTIVE),
+                            ("DYNAMIC_HVE_SKIP_WEEKS", DYNAMIC_HVE_SKIP_WEEKS),
+                            ("SLOPE_ANCHOR_T", SLOPE_ANCHOR_T),
+                            ("YEAR_RANGE", str(YEAR_RANGE)), ("AGE_RANGE", AGE_RANGE),
+                            ("ENROLLMENT_DATES", str(ENROLLMENT_DATES)),
+                            ("DEBUG_VERBOSE", DEBUG_VERBOSE),
+                            ("OVERRIDE_DOSE_PAIRS", str(OVERRIDE_DOSE_PAIRS)), ("OVERRIDE_YOBS", str(OVERRIDE_YOBS)),
+                            ("Dose pairs by enrollment", str({sh:get_dose_pairs(sh) for sh in sheets_to_process})),
+                            ("Gompertz fit", str(get_gompertz_theta_fit_config())),
+                            ("Frailty fit bounds", str(get_theta_degenerate_fit_config())),
+                            ("Quiet windows", str(get_theta_estimation_windows())),
+                            ("NPH", str(get_covid_correction_config())),
+                            ("Risk history policy", os.environ.get("KCOR_RISK_HISTORY_POLICY","death_only")),
+                            ("Bootstrap layout", os.environ.get("KCOR_BOOTSTRAP_LAYOUT","disjoint")),
+                            ("Aggregate scope", total_scope),
+                            ("Bootstrap draws", os.environ.get("KCOR_BOOTSTRAP_DRAWS","999")),
+                            ("Bootstrap seed", os.environ.get("KCOR_BOOTSTRAP_SEED","33080")),
+                            ("Bootstrap workers", os.environ.get("KCOR_BOOTSTRAP_WORKERS","5"))
+                        ], columns=["Field","Value"])
                         about_df.to_excel(writer, index=False, sheet_name="About")
                         # Always write by_dose sheet (trim to used columns)
                         by_dose_cols = [
-                            "EnrollmentDate","Date","YearOfBirth","Dose","ISOweek",
+                            "EnrollmentDate","Date","YearOfBirth","population_label","Dose","ISOweek","population_age_groups","population_zero_enrollment_groups",
                             "Dead","Alive","MR","hazard","cum_hazard","adj_cum_hazard","Cum_deaths","Cumu_Person_Time","Time_Index"
                         ]
                         debug_trim = debug_df[[c for c in by_dose_cols if c in debug_df.columns]].copy()
@@ -9222,6 +9117,10 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                         # Cohort-level theta0 diagnostics (one row per EnrollmentDate/YoB/Dose[/mc_id]).
                         theta0_diag_df = build_theta0_diagnostics_rows(kcor6_params_map)
                         if not theta0_diag_df.empty:
+                            theta0_diag_df["population_label"] = [year_of_birth_label(age,available_ages_by_sheet.get(sh,False)) for sh,age in zip(theta0_diag_df.EnrollmentDate,theta0_diag_df.YearOfBirth)]
+                            entries=[available_coverage_by_sheet.get(sh,{}).get(dose,("","")) if age==-2 else ("","") for sh,age,dose in zip(theta0_diag_df.EnrollmentDate,theta0_diag_df.YearOfBirth,theta0_diag_df.Dose)]
+                            theta0_diag_df["population_age_groups"]=[x[0] for x in entries]
+                            theta0_diag_df["population_zero_enrollment_groups"]=[x[1] for x in entries]
                             # Validation: ratio must be NaN for dose=0 rows.
                             dose0_bad_ratio = theta0_diag_df[
                                 (theta0_diag_df.get("Dose", np.nan) == 0)
@@ -9278,106 +9177,31 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
                             else:
                                 dual_print("[THETA0_DIAG] mean k_hat_vs_dose0_ratio by dose | no eligible dose>0 rows")
                         theta0_diag_df.to_excel(writer, index=False, sheet_name="theta0_diagnostics")
+                        def label_diagnostic_population(rows):
+                            detail=pd.DataFrame(rows)
+                            if {"EnrollmentDate","YearOfBirth"}<=set(detail.columns):
+                                detail["population_label"]=[year_of_birth_label(age,available_ages_by_sheet.get(sh,False)) for sh,age in zip(detail.EnrollmentDate,detail.YearOfBirth)]
+                                if "Dose" in detail:
+                                    entries=[available_coverage_by_sheet.get(sh,{}).get(dose,("","")) if age==-2 else ("","") for sh,age,dose in zip(detail.EnrollmentDate,detail.YearOfBirth,detail.Dose)]
+                                    detail["population_age_groups"]=[x[0] for x in entries]
+                                    detail["population_zero_enrollment_groups"]=[x[1] for x in entries]
+                            return detail
+                        if combined.attrs.get("wave_deficit_diagnostics"):
+                            label_diagnostic_population(combined.attrs["wave_deficit_diagnostics"]).to_excel(writer,index=False,sheet_name="wave_deficits")
+                        if "gap_diagnostics" in combined.attrs:
+                            label_diagnostic_population(combined.attrs["gap_diagnostics"]).to_excel(writer, index=False, sheet_name="gap_diagnostics")
+                        sampling_rows=[]
+                        for key,params in kcor6_params_map.items():
+                            if not isinstance(params,dict):continue
+                            for row in params.get("sampling_diagnostic",{}).get("sampling_weeks",[]):
+                                sampling_rows.append(dict(EnrollmentDate=key[0],YearOfBirth=key[-2],Dose=key[-1],mc_id=key[1] if len(key)==4 else None,**row))
+                        if sampling_rows:
+                            label_diagnostic_population(sampling_rows).to_excel(writer,index=False,sheet_name="sampling_diagnostics")
 
-                        # --- Manufacturer KCOR (Moderna vs Pfizer) comparisons ---
-                        # Read auxiliary MFG sheets from input workbook and compute M/P KCOR by cohort
-                        try:
-                            def _read_mfg_sheet(base_sheet_name: str, dose_num: int) -> pd.DataFrame:
-                                sheet = f"{base_sheet_name}_MFG_D{dose_num}"
-                                try:
-                                    return pd.read_excel(src_path, sheet_name=sheet)
-                                except Exception:
-                                    return pd.DataFrame()
+                        # Manufacturer histories use the same validated point and interval path.
+                        for name, rows in manufacturer_results.items():
+                            rows.to_excel(writer, index=False, sheet_name=name)
 
-                            def _compute_kcor_mp(df_base: pd.DataFrame, enrollment: str, dose_num: int, by_decade: bool) -> pd.DataFrame:
-                                if df_base.empty:
-                                    return pd.DataFrame()
-                                dfb = df_base.copy()
-                                # Normalize types
-                                dfb["DateDied"] = pd.to_datetime(dfb["DateDied"], errors='coerce')
-                                dfb = dfb[dfb["DateDied"].notna()]
-                                dfb["YearOfBirth"] = pd.to_numeric(dfb["YearOfBirth"], errors='coerce')
-                                dfb = dfb[dfb["YearOfBirth"].notna()]
-                                dfb["YearOfBirth"] = dfb["YearOfBirth"].astype(int)
-                                # Grouping key for ages
-                                if by_decade:
-                                    dfb["YearOfBirth"] = (dfb["YearOfBirth"] // 10) * 10
-                                else:
-                                    dfb["YearOfBirth"] = 0
-                                # Aggregate across Sex and DCCI within age bucket
-                                grouped = (
-                                    dfb.groupby(["YearOfBirth","MFG","DateDied"], sort=False)
-                                       .agg({"ISOweekDied":"first","Alive":"sum","Dead":"sum"})
-                                       .reset_index()
-                                )
-                                grouped = grouped.sort_values(["YearOfBirth","MFG","DateDied"])\
-                                                 .reset_index(drop=True)
-                                # Compute MR and hazards
-                                grouped["PT"] = grouped["Alive"].astype(float).clip(lower=0.0)
-                                grouped["Dead"] = grouped["Dead"].astype(float).clip(lower=0.0)
-                                grouped["MR"] = np.where(grouped["PT"] > 0, grouped["Dead"]/(grouped["PT"] + EPS), np.nan)
-                                grouped["t"] = grouped.groupby(["YearOfBirth","MFG"]).cumcount().astype(float)
-                                grouped["hazard_raw"] = hazard_from_mr(grouped["MR"].to_numpy())
-                                grouped["hazard_eff"] = np.where(grouped["t"] >= float(DYNAMIC_HVE_SKIP_WEEKS), grouped["hazard_raw"], 0.0)
-                                grouped["CH"] = grouped.groupby(["YearOfBirth","MFG"]) ['hazard_eff'].cumsum()
-                                # Build M/P KCOR per age bucket
-                                out_rows = []
-                                for yob, g_age in grouped.groupby("YearOfBirth", sort=False):
-                                    gm = g_age[g_age["MFG"] == 'M'][["DateDied","ISOweekDied","CH"]].drop_duplicates("DateDied")
-                                    gp = g_age[g_age["MFG"] == 'P'][["DateDied","ISOweekDied","CH"]].drop_duplicates("DateDied")
-                                    if gm.empty or gp.empty:
-                                        continue
-                                    merged = pd.merge(gm, gp, on="DateDied", suffixes=("_M","_P"), how="inner").sort_values("DateDied")
-                                    if merged.empty:
-                                        continue
-                                    valid = merged["CH_P"] > EPS
-                                    merged["K_raw_MP"] = np.where(valid, merged["CH_M"] / merged["CH_P"], np.nan)
-                                    t0_idx = KCOR_NORMALIZATION_WEEKS_EFFECTIVE if len(merged) > KCOR_NORMALIZATION_WEEKS_EFFECTIVE else 0
-                                    k0 = merged["K_raw_MP"].iloc[t0_idx]
-                                    if not (np.isfinite(k0) and k0 > EPS):
-                                        k0 = 1.0
-                                    merged["KCOR_MP"] = np.where(np.isfinite(merged["K_raw_MP"]), merged["K_raw_MP"] / k0, np.nan)
-                                    out = merged[["DateDied","ISOweekDied_M","KCOR_MP"]].copy()
-                                    out.rename(columns={"ISOweekDied_M":"ISOweekDied","DateDied":"Date"}, inplace=True)
-                                    out["EnrollmentDate"] = enrollment
-                                    out["YearOfBirth"] = int(yob)
-                                    out["Dose_num"] = dose_num
-                                    out["Dose_den"] = dose_num
-                                    out["MFG_num"] = 'M'
-                                    out["MFG_den"] = 'P'
-                                    out["Date"] = pd.to_datetime(out["Date"]).apply(lambda x: x.date())
-                                    out_rows.append(out)
-                                if out_rows:
-                                    cols = ["EnrollmentDate","ISOweekDied","Date","YearOfBirth","Dose_num","Dose_den","MFG_num","MFG_den","KCOR_MP"]
-                                    return pd.concat(out_rows, ignore_index=True)[cols]
-                                return pd.DataFrame(columns=["EnrollmentDate","ISOweekDied","Date","YearOfBirth","Dose_num","Dose_den","MFG_num","MFG_den","KCOR_MP"])
-
-                            wrote_any_mfg = False
-                            # 2021_24: Dose 2, decades
-                            df_mfg_2124 = _read_mfg_sheet("2021_24", 2)
-                            mp_2124 = _compute_kcor_mp(df_mfg_2124, "2021_24", 2, by_decade=True)
-                            if not mp_2124.empty:
-                                mp_2124.to_excel(writer, index=False, sheet_name="MFG_MP_2021_24_D2_decades")
-                                dual_print("[MFG] Wrote M/P KCOR: 2021_24 Dose 2 by decades (", len(mp_2124), "rows)")
-                                wrote_any_mfg = True
-                            # 2022_06: Dose 3, decades
-                            df_mfg_2206 = _read_mfg_sheet("2022_06", 3)
-                            mp_2206 = _compute_kcor_mp(df_mfg_2206, "2022_06", 3, by_decade=True)
-                            if not mp_2206.empty:
-                                mp_2206.to_excel(writer, index=False, sheet_name="MFG_MP_2022_06_D3_decades")
-                                dual_print("[MFG] Wrote M/P KCOR: 2022_06 Dose 3 by decades (", len(mp_2206), "rows)")
-                                wrote_any_mfg = True
-                            # 2022_47: Dose 4, decades
-                            df_mfg_2247 = _read_mfg_sheet("2022_47", 4)
-                            mp_2247 = _compute_kcor_mp(df_mfg_2247, "2022_47", 4, by_decade=True)
-                            if not mp_2247.empty:
-                                mp_2247.to_excel(writer, index=False, sheet_name="MFG_MP_2022_47_D4_decades")
-                                dual_print("[MFG] Wrote M/P KCOR: 2022_47 Dose 4 by decades (", len(mp_2247), "rows)")
-                                wrote_any_mfg = True
-                            if not wrote_any_mfg:
-                                dual_print("[MFG] No M/P manufacturer comparisons generated (missing or empty MFG sheets)")
-                        except Exception as _e_mfg:
-                            dual_print(f"[WARN] Failed to add MFG M/P comparisons: {_e_mfg}")
                     
                     # Move temp file into place (atomic on POSIX; best-effort on Windows)
                     try:
@@ -9421,54 +9245,59 @@ def process_workbook(src_path: str, out_path: str, log_filename: str = "KCOR_sum
     
     return combined
 
-def _compute_fit_diagnostics(H0_quiet, t_quiet_weeks):
-    """Compute gamma-frailty fit diagnostics from normalized cumulative hazard in quiet window.
-    
-    Args:
-        H0_quiet: Array of normalized cumulative hazard (H0) values in quiet window
-        t_quiet_weeks: Array of time values in weeks for quiet window bins
-        
-    Returns:
-        Dictionary with diagnostic metrics: mean, sd, max_abs_dev, drift_per_year, n_bins
-        Returns None if insufficient data
+def _compute_fit_diagnostics(H0, t_weeks, quiet_mask, k, gamma, skip):
+    """Within-window residuals of the actual normalized cumulative trajectory.
+
+    Subtract the value at quiet-window entry, so the offset carried into
+    that window is retained rather than imposing one line across gaps.
+    Compare to the integrated Gompertz baseline at week ends.
+    This is descriptive, not an additional fit or acceptance rule.
     """
-    import numpy as np
-    
-    if len(H0_quiet) < 2:
+    H=np.asarray(H0,float);t=np.asarray(t_weeks,float);quiet=np.asarray(quiet_mask,bool)
+    if len(H)!=len(t) or quiet.shape!=t.shape or not np.isfinite(k) or k<=0 or not np.isfinite(gamma) or gamma<=0:
         return None
-    
-    try:
-        # Convert time to years for drift_per_year calculation
-        t_quiet_years = t_quiet_weeks / 52.0
-        
-        # Compute diagnostics
-        mean = float(np.mean(H0_quiet))
-        sd = float(np.std(H0_quiet, ddof=1))  # Sample standard deviation
-        
-        # OLS linear regression: H0(t) ≈ a + b*t_years
-        if len(t_quiet_years) >= 2:
-            coeffs = np.polyfit(t_quiet_years, H0_quiet, 1)
-            a, b = coeffs[1], coeffs[0]  # polyfit returns [slope, intercept] in reverse order
-            H0_pred = a + b * t_quiet_years
-            max_abs_dev = float(np.max(np.abs(H0_quiet - H0_pred)))
-            drift_per_year = float(b)
-        else:
-            max_abs_dev = np.nan
-            drift_per_year = np.nan
-        
-        n_bins = len(H0_quiet)
-        
-        return {
-            "mean": mean,
-            "sd": sd,
-            "max_abs_dev": max_abs_dev,
-            "drift_per_year": drift_per_year,
-            "n_bins": n_bins,
-        }
-    except Exception:
-        return None
+    ix=np.flatnonzero(quiet & np.isfinite(H) & np.isfinite(t) & (t>=skip))
+    if not ix.size:return None
+    segments=np.split(ix,np.flatnonzero((np.diff(ix)!=1)|(np.diff(t[ix])!=1))+1)
+    residuals=[];windows=[]
+    for seg in segments:
+        first=int(seg[0]);start=t[first]-skip
+        if first and (not np.isfinite(H[first-1]) or t[first]-t[first-1]!=1):continue
+        if not first and start!=0:continue
+        entry=H[first-1] if first else 0.
+        elapsed=t[seg]-t[first]+1.
+        expected=k*np.exp(gamma*start)*np.expm1(gamma*elapsed)/gamma
+        e=H[seg]-entry-expected
+        drift=float(np.polyfit(elapsed/52.,e,1)[0]) if len(seg)>=2 else np.nan
+        residuals.extend(e.tolist())
+        windows.append(dict(start_week=float(t[first]),end_week=float(t[seg[-1]]),n_bins=len(seg),
+                            mean_residual=float(np.mean(e)),max_abs_dev=float(np.max(np.abs(e))),
+                            drift_per_year=drift))
+    if not residuals:return None
+    e=np.asarray(residuals);drifts=[w["drift_per_year"] for w in windows if np.isfinite(w["drift_per_year"])]
+    return dict(mean=float(np.mean(e)),sd=float(np.std(e,ddof=1)) if len(e)>1 else np.nan,
+                max_abs_dev=float(np.max(np.abs(e))),
+                drift_per_year=max(drifts,key=abs) if drifts else np.nan,n_bins=len(e),
+                shape_windows=windows)
+
+
+def _update_normalized_shape_diagnostics(df, params_map, sheet_name, gamma):
+    groups=["YearOfBirth","Dose"]
+    if MONTE_CARLO_MODE and "mc_id" in df:groups=["mc_id"]+groups
+    for key,g in df.groupby(groups,sort=False):
+        key=key if isinstance(key,tuple) else (key,)
+        params=params_map.get((sheet_name,*map(int,key)))
+        if not isinstance(params,dict):continue
+        g=g.sort_values("t")
+        t=g["t"].to_numpy(float)
+        quiet=np.isin(t,params.get("shape_quiet_weeks",[]))
+        result=_compute_fit_diagnostics(g["CH"].to_numpy(float),t,quiet,
+                                        params.get("k_hat",np.nan),gamma,DYNAMIC_HVE_SKIP_WEEKS)
+        if result is not None:params.update(result)
+
 
 def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=None, src_path=None):
+    import json
     # Note: src_path parameter kept for compatibility but not used - we extract H0 from combined_data instead
     """Create KCOR_summary.xlsx with one sheet per enrollment date, formatted like console output."""
     import os
@@ -9522,13 +9351,17 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                 if "Dose_den" in yob_data.columns:
                     unique_doses.update(yob_data["Dose_den"].unique())
                 
-                for dose in unique_doses:
+                mc_ids = [None]
+                if MONTE_CARLO_MODE and "mc_id" in yob_data.columns:
+                    mc_ids = sorted(yob_data["mc_id"].dropna().unique().tolist())
+                for mc_id, dose in ((i, d) for i in mc_ids for d in unique_doses):
                     # Determine age_group label
                     if year_of_birth == 0:
                         age_group = "ASMR (direct)"
                         yob_label = "All"
                     elif year_of_birth == -2:
-                        age_group = "All Ages"
+                        label_rows = yob_data[yob_data.mc_id.eq(mc_id)] if mc_id is not None else yob_data
+                        age_group = label_rows["population_label"].iloc[0] if "population_label" in label_rows and not label_rows.empty else "All Ages"
                         yob_label = -2
                     elif year_of_birth == POST_1960_COHORT_YOB:
                         age_group = "-60 (born 1960+)"
@@ -9542,6 +9375,8 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                     
                     # Get diagnostics from kcor6_params_map (computed during fit)
                     params_key = (enrollment_date, int(year_of_birth), int(dose))
+                    if mc_id is not None:
+                        params_key = (enrollment_date, int(mc_id), int(year_of_birth), int(dose))
                     params = kcor6_params_map.get(params_key)
                     
                     if params is not None:
@@ -9564,9 +9399,10 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                         drift_per_year = params.get("drift_per_year", np.nan)
                         n_bins = params.get("n_bins", params.get("n_obs", 0))
                         
-                        # Only include if we have valid fit parameters
-                        if np.isfinite(theta0_hat) or np.isfinite(k_hat):
+                        # Preserve failed Monte Carlo fits as diagnostic evidence.
+                        if mc_id is not None or np.isfinite(theta0_hat) or np.isfinite(k_hat):
                             gamma_frailty_rows.append({
+                                **({"mc_id": int(mc_id), "theta0_status": params.get("theta0_status", "")} if mc_id is not None else {}),
                                 "reporting_date": reporting_date_str,
                                 "enrollment_date": enrollment_date,
                                 "age_group": age_group,
@@ -9588,6 +9424,8 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                                 "sd": sd,
                                 "max_abs_dev": max_abs_dev,
                                 "drift_per_year": drift_per_year,
+                                "shape_metric": "within_window_Gompertz_residual" if params.get("shape_windows") else "unavailable",
+                                "shape_windows": json.dumps(params.get("shape_windows", []), default=float),
                                 "n_bins": n_bins,
                             })
     
@@ -9598,7 +9436,8 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
             x["enrollment_date"],
             x["age_group"],
             x["year_of_birth"],
-            x["dose"]
+            x["dose"],
+            x.get("mc_id", -1)
         ))
 
     theta0_status_summary_rows = []
@@ -9615,12 +9454,17 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
             return "INSUFFICIENT_DEATHS"
         if bool(params.get("insufficient_signal", False)):
             return "INSUFFICIENT_SIGNAL"
+        if bool(params.get("theta_hit_bound", False)):
+            return "THETA_UPPER_BOUND"
         return "OK"
 
-    def _theta0_params_lookup(enrollment_date, yob, dose):
+    def _theta0_params_lookup(enrollment_date, yob, dose, mc_id=None):
         if not isinstance(kcor6_params_map, dict):
             return None
-        params = kcor6_params_map.get((enrollment_date, int(yob), int(dose)))
+        key = (enrollment_date, int(yob), int(dose))
+        if MONTE_CARLO_MODE and mc_id is not None and pd.notna(mc_id):
+            key = (enrollment_date, int(mc_id), int(yob), int(dose))
+        params = kcor6_params_map.get(key)
         return params if isinstance(params, dict) else None
 
     theta_degen_cfg_local = get_theta_degenerate_fit_config()
@@ -9655,22 +9499,23 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                     latest_data = sheet_data[sheet_data["Date"] == report_date]
                     
                     # Compact counts of theta0 status for this enrollment date.
-                    theta_counts = {"OK": 0, "INSUFFICIENT_SIGNAL": 0, "INSUFFICIENT_DEATHS": 0, "NOT_IDENTIFIED": 0}
+                    theta_counts = {"OK": 0, "INSUFFICIENT_SIGNAL": 0, "INSUFFICIENT_DEATHS": 0, "NOT_IDENTIFIED": 0, "THETA_UPPER_BOUND": 0}
                     quality_hits = set()
                     if isinstance(kcor6_params_map, dict):
                         for key, params in kcor6_params_map.items():
-                            if not isinstance(key, tuple) or len(key) != 3:
+                            if not isinstance(key, tuple) or len(key) not in (3, 4):
                                 continue
                             if str(key[0]) != str(sheet_name):
                                 continue
+                            mc_id = key[1] if len(key) == 4 else None
                             st = _theta0_status_from_params(params)
                             if st not in theta_counts:
                                 st = "NOT_IDENTIFIED"
                             theta_counts[st] += 1
                             if st != "OK":
                                 try:
-                                    yob_val = int(key[1])
-                                    dose_val = int(key[2])
+                                    yob_val = int(key[-2])
+                                    dose_val = int(key[-1])
                                 except Exception:
                                     continue
                                 total_qd = params.get("total_quiet_deaths", np.nan)
@@ -9685,17 +9530,19 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                                     and np.isfinite(total_qd)
                                     and total_qd >= float(min_quiet_deaths_for_quality)
                                 ):
-                                    quality_hits.add((yob_val, dose_val, st))
+                                    quality_hits.add((mc_id, yob_val, dose_val, st))
                     any_non_ok_theta = bool(
                         theta_counts["INSUFFICIENT_SIGNAL"] > 0
                         or theta_counts["INSUFFICIENT_DEATHS"] > 0
                         or theta_counts["NOT_IDENTIFIED"] > 0
+                        or theta_counts["THETA_UPPER_BOUND"] > 0
                     )
-                    quality_hits_sorted = sorted(quality_hits)
+                    quality_hits_sorted = sorted(quality_hits, key=lambda item: (-1 if item[0] is None else item[0], *item[1:]))
                     quality_flag = bool(quality_hits_sorted)
                     quality_flag_detail = ", ".join(
-                        f"({int(yob_val)},{int(dose_val)},{str(status_val)})"
-                        for yob_val, dose_val, status_val in quality_hits_sorted
+                        (f"(mc_id={int(mc_id)},{int(yob_val)},{int(dose_val)},{str(status_val)})"
+                         if mc_id is not None else f"({int(yob_val)},{int(dose_val)},{str(status_val)})")
+                        for mc_id, yob_val, dose_val, status_val in quality_hits_sorted
                     )
                     theta0_status_summary_rows.append({
                         "enrollment_date": sheet_name,
@@ -9704,6 +9551,7 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                         "INSUFFICIENT_SIGNAL": int(theta_counts["INSUFFICIENT_SIGNAL"]),
                         "INSUFFICIENT_DEATHS": int(theta_counts["INSUFFICIENT_DEATHS"]),
                         "NOT_IDENTIFIED": int(theta_counts["NOT_IDENTIFIED"]),
+                        "THETA_UPPER_BOUND": int(theta_counts["THETA_UPPER_BOUND"]),
                         "any_non_ok_status": any_non_ok_theta,
                         "quality_flag": quality_flag,
                         "quality_flag_detail": quality_flag_detail,
@@ -9771,7 +9619,7 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                         # Add data rows for each age group
                         for _, row in dose_data.iterrows():
                             age = row["YearOfBirth"]
-                            age_label = year_of_birth_label(age)
+                            age_label = row.get("population_label",year_of_birth_label(age))
                             
                             # Check if abnormal fit flag is present
                             abnormal_fit_flag = row.get("abnormal_fit", False) if "abnormal_fit" in row.index else False
@@ -9781,8 +9629,9 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                             n_qb_pre_num = np.nan
                             n_qb_pre_den = np.nan
                             row_theta_non_ok = False
-                            params_num = _theta0_params_lookup(sheet_name, age, dose_num)
-                            params_den = _theta0_params_lookup(sheet_name, age, dose_den)
+                            mc_id = row.get("mc_id") if MONTE_CARLO_MODE else None
+                            params_num = _theta0_params_lookup(sheet_name, age, dose_num, mc_id)
+                            params_den = _theta0_params_lookup(sheet_name, age, dose_den, mc_id)
                             if isinstance(params_num, dict):
                                 theta0_hat_num = params_num.get("theta0_hat", params_num.get("theta_hat", np.nan))
                                 n_qb_pre_num = params_num.get("n_quiet_bins_prewave", np.nan)
@@ -9795,15 +9644,44 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                             summary_rows.append({
                                 "Dose_Combination": "",
                                 "YearOfBirth": age_label,
+                                "population_age_groups_num": row.get("population_age_groups_num",""),
+                                "population_age_groups_den": row.get("population_age_groups_den",""),
+                                "population_zero_enrollment_groups_num": row.get("population_zero_enrollment_groups_num",""),
+                                "population_zero_enrollment_groups_den": row.get("population_zero_enrollment_groups_den",""),
+                                "population_coverage_status": row.get("population_coverage_status",""),
                                 "KCOR": f"{row['KCOR']:.4f}{abnormal_marker}",
                                 "CI_Lower": f"{row['CI_lower']:.3f}",
                                 "CI_Upper": f"{row['CI_upper']:.3f}",
+                                "CI_method": row.get("CI_method", "analytic_count_based"),
+                                "CI_valid_draws": row.get("CI_valid_draws", np.nan),
+                                "CI_flagged_draws": row.get("CI_flagged_draws", np.nan),
+                                "CI_point_flagged": row.get("CI_point_flagged", np.nan),
+                                "KCOR_unanchored": row.get("KCOR_unanchored", np.nan),
+                                "KCOR_anchored": row.get("KCOR_anchored", np.nan),
+                                "anchor_status": row.get("anchor_status", ""),
+                                "normalization_status": row.get("normalization_status", ""),
+                                "anchor_date": row.get("anchor_date", pd.NaT),
+                                "anchor_ratio": row.get("anchor_ratio", np.nan),
+                                "CI_undefined_anchor_draws": row.get("CI_undefined_anchor_draws", np.nan),
+                                "CI_missing_draws": row.get("CI_missing_draws", np.nan),
+                                "CI_pool_composition_changed_draws": row.get("CI_pool_composition_changed_draws", np.nan),
+                                "CI_population_scope_changed_draws": row.get("CI_population_scope_changed_draws", np.nan),
+                                "pool_contributors": row.get("pool_contributors", ""),
+                                "pool_expected_ages": row.get("pool_expected_ages", ""),
+                                "pool_retained_weight_fraction": row.get("pool_retained_weight_fraction", np.nan),
+                                "pool_composition_status": row.get("pool_composition_status", ""),
+                                "CI_unanchored_lower": row.get("CI_unanchored_lower", np.nan),
+                                "CI_unanchored_upper": row.get("CI_unanchored_upper", np.nan),
+                                "CI_unanchored_valid_draws": row.get("CI_unanchored_valid_draws", np.nan),
+                                "CI_unanchored_method": row.get("CI_unanchored_method", ""),
+
                                 "Any_NonOK_Status": any_non_ok_theta,
                                 "theta0_hat_num": theta0_hat_num,
                                 "theta0_hat_den": theta0_hat_den,
                                 "n_quiet_bins_prewave_num": n_qb_pre_num,
                                 "n_quiet_bins_prewave_den": n_qb_pre_den,
                                 "Row_Theta0_NonOK": row_theta_non_ok,
+                                **({"mc_id": int(mc_id)} if mc_id is not None and pd.notna(mc_id) else {}),
                             })
                         
                         # Add empty row for separation
@@ -9831,7 +9709,7 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                     theta0_status_df = pd.DataFrame(theta0_status_summary_rows)
                     status_col_order = [
                         "enrollment_date", "reporting_date", "OK", "INSUFFICIENT_SIGNAL",
-                        "INSUFFICIENT_DEATHS", "NOT_IDENTIFIED", "any_non_ok_status",
+                        "INSUFFICIENT_DEATHS", "NOT_IDENTIFIED", "THETA_UPPER_BOUND", "any_non_ok_status",
                         "quality_flag", "quality_flag_detail"
                     ]
                     theta0_status_df = theta0_status_df[[c for c in status_col_order if c in theta0_status_df.columns]]
@@ -9853,11 +9731,11 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
                     gamma_frailty_df = pd.DataFrame(gamma_frailty_rows)
                     # Ensure columns are in the correct order
                     column_order = [
-                        "reporting_date", "enrollment_date", "age_group", "year_of_birth", "dose",
+                        "reporting_date", "enrollment_date", "age_group", "year_of_birth", "dose", "mc_id", "theta0_status",
                         "quiet_window", "theta_source", "total_quiet_deaths", "insufficient_deaths", "degenerate_fit",
                         "theta_fit_status", "theta0_raw", "theta_applied", "theta0_hat", "theta_hat", "k_hat",
                         "relRMSE_hazard_fit", "mean", "sd", "max_abs_dev",
-                        "drift_per_year", "n_bins"
+                        "drift_per_year", "n_bins", "shape_metric", "shape_windows"
                     ]
                     gamma_frailty_df = gamma_frailty_df[[col for col in column_order if col in gamma_frailty_df.columns]]
                     gamma_frailty_df.to_excel(writer, index=False, sheet_name="gamma_frailty_fit")
@@ -9892,190 +9770,202 @@ def create_summary_file(combined_data, out_path, dual_print, kcor6_params_map=No
     
     return None
 
-def create_mc_summary(mc_summary_data, dual_print, enrollment_label="2022_06"):
-    """Create Monte Carlo summary statistics at the cohort reporting date.
-    
-    Args:
-        mc_summary_data: List of dicts with keys: Iteration, Dose_num, Dose_den, YearOfBirth, Date, KCOR, CI_lower, CI_upper
-        dual_print: Function to print to both console and log file
-        enrollment_label: Enrollment cohort label (e.g., 2022_06) used to choose dose pairs for reporting
+MC_METADATA_COLUMNS = ("MCSourceYOBStart", "MCSourceYOBEnd", "MCDoseCap", "MCPlannedDraws")
+
+
+def _mc_metadata_by_draw(df, sheet):
+    """Read optional record-level producer metadata without imposing it on legacy input."""
+    groups = df.groupby("mc_id", dropna=False) if "mc_id" in df else [(int(sheet) if sheet.isdigit() else sheet, df)]
+    result = {}
+    for draw, rows in groups:
+        if pd.isna(draw):
+            continue
+        metadata = {}
+        for col in MC_METADATA_COLUMNS:
+            if col not in rows or rows[col].isna().all():
+                continue
+            values = pd.to_numeric(rows[col], errors="coerce").unique()
+            if len(values) != 1 or not np.isfinite(values[0]) or values[0] != int(values[0]):
+                raise ValueError(f"Inconsistent {col} in MC iteration {draw}")
+            metadata[col] = int(values[0])
+        result[draw] = metadata
+    return result
+
+
+def _mc_population_label(label, age, metadata):
+    lo, hi = metadata.get("MCSourceYOBStart"), metadata.get("MCSourceYOBEnd")
+    if lo is not None and hi is not None:
+        if age == POST_1960_COHORT_YOB:
+            start = max(lo, 1960)
+            bounds = str(hi) if start == hi else f"{start}-{hi}"
+            return f"{label} (source birth years {bounds})"
+        if age in (-2, -3, 0):
+            return f"{label} (source birth years {lo}-{hi})"
+    return label
+
+
+def _mc_dose_label(dose, cap=None):
+    return f"{dose:g}+" if cap is not None and dose == cap else f"{dose:g}"
+
+
+def create_mc_summary(rows, dual_print, enrollment_label="2022_06", *, input_draws=(), planned_draw_counts=(), unidentified_rows=0):
+    """Use one original reporting week and the complete required draw roster.
+
+    External legacy workbooks have no declared planned count. The roster of
+    supplied input IDs is retained; missing IDs cannot be inferred from those
+    inputs. Record-level producer workbooks declare the planned count (IDs
+    1..N), including draws not represented in the weekly output.
     """
-    if not mc_summary_data:
-        dual_print("[MC Summary] No Monte Carlo data available for summary")
-        return
-    
     label = str(enrollment_label or "2022_06")
+    target = pd.Timestamp(get_reporting_date(label))
+    observed = set(input_draws)
+    required = observed | {0}
+    planned_counts = set(planned_draw_counts)
+    if planned_counts:
+        if min(planned_counts) < 0:
+            raise ValueError("Negative MCPlannedDraws")
+        required |= set(range(max(planned_counts) + 1))
+    roster = sorted(required, key=lambda x: (0, x) if isinstance(x, (int, float, np.number)) else (1, str(x)))
+    draws = [draw for draw in roster if draw != 0]
+    plan_consistent = not planned_counts or (
+        len(planned_counts) == 1 and observed <= set(range(max(planned_counts) + 1)))
     dual_print("\n" + "="*80)
     dual_print(f"MONTE CARLO SUMMARY - KCOR VALUES AT REPORTING DATE ({label})")
     dual_print("="*80)
-    
-    df_mc = pd.DataFrame(mc_summary_data)
-    
-    # Date is already chosen when collecting mc_summary_data; keep here for consistency
+    dual_print(f"Requested reporting date: {target.date()}")
+    dual_print(f"Required draw IDs ({'declared plan' if planned_counts else 'supplied input roster; external plan not declared'}): {draws}")
+    if not plan_consistent:
+        dual_print("Inconsistent declared Monte Carlo roster; intervals unavailable.")
+    if unidentified_rows:
+        dual_print(f"Input rows with unknown iteration ID: {unidentified_rows}; intervals unavailable.")
+        plan_consistent = False
+    if 0 < len(draws) <= 3:
+        dual_print("Note: intervals from this small number of resamples are illustrative, not calibrated coverage.")
+    from bootstrap_reporting import flagged
+    df_mc = rows.rename(columns={"mc_id": "Iteration"}).copy()
     df_mc["Date"] = pd.to_datetime(df_mc["Date"])
-    
-    # Get dose pairs
-    dose_pairs = get_dose_pairs(label)
-    
-    # Helper function to sort YearOfBirth values: negative values first (-2, -1, 0), then positive ages
+    signature_cols = [c for c in (
+        "population_label", "population_age_groups_num", "population_age_groups_den",
+        "MCSourceYOBStart", "MCSourceYOBEnd", "MCDoseCap") if c in df_mc]
+    counts = ("population_age_groups_num", "population_age_groups_den")
+    # Include draw-only signatures for diagnostics, but they cannot form an
+    # interval without an original estimate for that same population.
     def age_sort_key(age):
-        if age == 0:
-            return (0, 0)  # ASMR first
-        elif age == -2:
-            return (0, 1)  # All ages second
-        elif age == POST_1960_COHORT_YOB:
-            return (0, 2)  # Born 1960+ aggregate third
-        elif age == -1:
-            return (0, 3)  # Unknown fourth
-        else:
-            return (1, age)  # Regular ages after
-    
-    # Store processed data for each dose combination and YearOfBirth (for statistics stage)
-    dose_combo_stats = {}
-    
-    # STAGE 1: Print per-iteration tables for each dose combination and YearOfBirth
-    for dose_num, dose_den in dose_pairs:
-        # Filter to this dose pair
-        pair_data = df_mc[
-            (df_mc["Dose_num"] == dose_num) & 
-            (df_mc["Dose_den"] == dose_den)
-        ]
-        
-        if pair_data.empty:
-            dual_print(f"\nDose combination: {dose_num} vs {dose_den}")
-            dual_print("  No data available for this dose combination")
-            continue
-        
-        # Get all unique YearOfBirth values, sorted: negative values first (-2, -1), then positive ages
-        # EXCLUDE age 0 (ASMR pooled) - only show -2 (all ages) and individual birth years
-        unique_yobs = [yob for yob in sorted(pair_data["YearOfBirth"].unique(), key=age_sort_key) if yob != 0]
+        order = {0: 0, -2: 1, POST_1960_COHORT_YOB: 2, -1: 3}
+        return (0, order[age]) if age in order else (1, age)
+    for num, den in get_dose_pairs(label):
+        pair = df_mc[df_mc.Dose_num.eq(num) & df_mc.Dose_den.eq(den)]
+        ages = [a for a in sorted(pair.YearOfBirth.unique(), key=age_sort_key) if a != 0]
         if MONTE_CARLO_MODE and not MC_INCLUDE_AGGREGATES:
-            unique_yobs = [
-                yob for yob in unique_yobs
-                if not is_special_aggregate_yob(yob) and int(yob) != -3
-            ]
-        
-        # Iterate through each YearOfBirth value
-        for yob in unique_yobs:
-            # Format age label
-            if yob in (0, -1, -2, POST_1960_COHORT_YOB):
-                age_label = year_of_birth_label(yob)
-            else:
-                age_label = f"Year {yob}"
-            
-            dual_print(f"\nDose combination: {dose_num} vs {dose_den} - {age_label}")
-            dual_print("-" * 60)
-            
-            # Filter to this YearOfBirth
-            yob_data = pair_data[pair_data["YearOfBirth"] == yob]
-            
-            if yob_data.empty:
-                dual_print("  No data available for this age group")
-                continue
-            
-            # Extract KCOR values (remove NaN) and sort by iteration
-            yob_data_clean = yob_data[yob_data["KCOR"].notna()].copy()
-            
-            if len(yob_data_clean) == 0:
-                dual_print("  No valid KCOR values available")
-                continue
-            
-            # Group by iteration and take one KCOR value per iteration (deduplicate)
-            # Since all rows for the same iteration should have the same KCOR value,
-            # we can just take the first one per iteration
-            yob_data_unique = yob_data_clean.groupby("Iteration").first().reset_index()
-            yob_data_unique = yob_data_unique.sort_values("Iteration")
-            
-            # Store KCOR values for statistics stage (convert to numpy array to avoid pandas reference issues)
-            kcor_values = yob_data_unique["KCOR"].values.copy()
-            dose_combo_stats[(dose_num, dose_den, yob)] = {
-                "kcor_values": kcor_values,
-                "iterations": yob_data_unique["Iteration"].values.copy(),
-                "num_iterations": len(yob_data_unique),
-                "age_label": age_label
-            }
-            
-            # Print per-iteration table (show KCOR values for each iteration)
-            dual_print(f"{'Iteration':>12} {'KCOR':>12}")
-            dual_print("-" * 25)
-            for _, row in yob_data_unique.iterrows():
-                iteration = row["Iteration"]
-                kcor_val = row["KCOR"]
-                dual_print(f"{iteration:>12} {kcor_val:>12.4f}")
-    
-    # STAGE 2: Print summary statistics for all dose combinations and YearOfBirth values
+            ages = [a for a in ages if not is_special_aggregate_yob(a) and a != -3]
+        if not ages:
+            dual_print(f"\nDose combination: {num} vs {den}")
+            dual_print("  Interval unavailable: no comparison rows")
+        for age in ages:
+            age_rows = pair[pair.YearOfBirth.eq(age)]
+            for signature, group in age_rows.groupby(signature_cols, dropna=False, sort=False):
+                signature = signature if isinstance(signature, tuple) else (signature,)
+                meta = dict(zip(signature_cols, signature))
+                age_label = meta.get("population_label", year_of_birth_label(age)) if age <= 0 else f"Year {age}"
+                if age == -2 and any(meta.get(c, "") for c in counts):
+                    age_label += f" (dose {num}: {meta.get(counts[0], '')}; dose {den}: {meta.get(counts[1], '')})"
+                cap = meta.get("MCDoseCap")
+                dual_print(f"\nDose combination: {_mc_dose_label(num, cap)} vs {_mc_dose_label(den, cap)} - {age_label}")
+                dual_print("-" * 60)
+                if all(pd.notna(meta.get(c)) for c in ("MCSourceYOBStart", "MCSourceYOBEnd")):
+                    dual_print(f"  Source birth years: {int(meta['MCSourceYOBStart'])}-{int(meta['MCSourceYOBEnd'])}")
+                if pd.notna(cap):
+                    dual_print(f"  Dose {int(cap)}+ includes all doses at or above {int(cap)}")
+                original = group[group.Iteration.eq(0)]
+                # Preserve the original closest-week convention, including a
+                # one-year cap and deterministic earlier-date tie break.
+                dates = original.loc[original.Date.dt.year <= target.year + 1, "Date"].dropna().sort_values()
+                actual = dates.loc[(dates-target).abs().idxmin()] if len(dates) else pd.NaT
+                dual_print(f"  Actual reporting date: {actual.date() if pd.notna(actual) else 'unavailable (no original week)'}")
+                vals = {}
+                reasons = {}
+                fit_flags = {}
+                residual_flags = {}
+                residual_unavailable = {}
+                for draw in roster:
+                    iteration = group[group.Iteration.eq(draw)]
+                    at_date = iteration[iteration.Date.eq(actual)] if pd.notna(actual) else iteration.iloc[:0]
+                    if len(at_date) == 1:
+                        fit_flags[draw] = bool(flagged(at_date)[0])
+                        residual_flags[draw] = bool(at_date.iloc[0].get("residual_screen_flag", False))
+                        residual_unavailable[draw] = bool(at_date.iloc[0].get("residual_screen_unavailable", True))
+                    if draw not in observed:
+                        reason = "missing_input_iteration"
+                    elif iteration.empty:
+                        reason = "different_population" if age_rows.Iteration.eq(draw).any() else "missing_comparison"
+                    elif pd.isna(actual):
+                        reason = "no_original_reporting_week"
+                    elif at_date.empty:
+                        reason = "missing_reporting_week"
+                    elif len(at_date) != 1:
+                        reason = "duplicate_reporting_week"
+                    elif not np.isfinite(at_date.KCOR.iloc[0]):
+                        status = at_date.iloc[0].get("normalization_status", "")
+                        anchor = at_date.iloc[0].get("anchor_status", "")
+                        reason = status if status and status != "ok" else anchor if anchor and anchor != "ok" else "undefined_KCOR"
+                    else:
+                        vals[draw] = float(at_date.KCOR.iloc[0])
+                        reason = None
+                    if reason is not None:
+                        reasons[draw] = reason
+                dual_print(f"  {'Iteration':>12} {'KCOR':>12}  Status")
+                for draw in roster:
+                    val = f"{vals[draw]:.4f}" if draw in vals else "unavailable"
+                    status = reasons.get(draw, "fit_flagged (audit-only)" if fit_flags.get(draw) else "ok")
+                    if draw in reasons and fit_flags.get(draw):
+                        status += "; fit_flagged"
+                    dual_print(f"  {str(draw):>12} {val:>12}  {status}")
+                if 0 in vals:
+                    point = vals[0]
+                    qualification = " (fit-flagged; audit-only)" if fit_flags.get(0) else ""
+                    dual_print(f"  Point estimate (iteration 0): {point:.4f}{qualification}")
+                valid_draws = [vals[draw] for draw in draws if draw in vals]
+                flagged_draws = [draw for draw in draws if draw in vals and fit_flags.get(draw)]
+                dual_print(f"  Bootstrap draws: {len(valid_draws)} valid / {len(draws)} required (numerically complete, including flagged fits)")
+                dual_print(f"  Numerically complete draws with fit flags: {len(flagged_draws)}; IDs {flagged_draws}")
+                endpoint_flags = [draw for draw in draws if fit_flags.get(draw)]
+                endpoint_missing = [draw for draw in draws if draw not in fit_flags]
+                point_fit = "unavailable" if 0 not in fit_flags else "flagged" if fit_flags[0] else "clear"
+                dual_print(f"  Original fit status: {point_fit}")
+                dual_print(f"  Endpoint draws with fit flags (including unavailable numbers): {len(endpoint_flags)}; IDs {endpoint_flags}")
+                dual_print(f"  Fit flags not assessed (no unique endpoint row): {len(endpoint_missing)}; IDs {endpoint_missing}")
+                residual_flagged = [draw for draw in draws if residual_flags.get(draw, False)]
+                residual_missing = [draw for draw in draws if residual_unavailable.get(draw, True)]
+                point_residual = ("not assessed" if 0 not in residual_flags else
+                    "flag" if residual_flags[0] else "unavailable" if residual_unavailable[0] else "clear")
+                dual_print(f"  Original residual screen: {point_residual}" +
+                           (" (also unavailable for some contributors)" if residual_flags.get(0) and residual_unavailable.get(0) else ""))
+                dual_print(f"  Residual-screen flagged draws: {len(residual_flagged)}; IDs {residual_flagged}")
+                dual_print(f"  Residual-screen unavailable draws: {len(residual_missing)}; IDs {residual_missing}")
+                dual_print("  Gap-assumption interval screen: not assessed in batched MC summary")
+                for reason in sorted({reasons[d] for d in draws if d in reasons}):
+                    affected = [d for d in draws if reasons.get(d) == reason]
+                    dual_print(f"  Unavailable draws ({reason}): {len(affected)}; IDs {affected}")
+                if not plan_consistent or not draws or 0 not in vals or len(valid_draws) != len(draws):
+                    dual_print("  Interval unavailable: original or required draws not fully supported at a common reporting date and population")
+                    continue
+                kcor_series = pd.Series(valid_draws)
+                p2_5, p97_5 = kcor_series.quantile([0.025, 0.975])
+                dual_print(f"  Bootstrap mean KCOR:   {kcor_series.mean():.4f}")
+                dual_print(f"  Bootstrap median KCOR: {kcor_series.median():.4f}")
+                dual_print(f"  Bootstrap Std Dev:     {kcor_series.std():.4f}")
+                dual_print(f"  Min:         {kcor_series.min():.4f}")
+                dual_print(f"  Max:         {kcor_series.max():.4f}")
+                dual_print(f"  2.5th %ile:  {p2_5:.4f}")
+                dual_print(f"  25th %ile:   {kcor_series.quantile(.25):.4f}")
+                dual_print(f"  75th %ile:   {kcor_series.quantile(.75):.4f}")
+                dual_print(f"  97.5th %ile: {p97_5:.4f}")
+                qualification = " (fit flags; audit-only, not evidence of identification)" if fit_flags.get(0) or flagged_draws else ""
+                dual_print(f"  Percentile 95% CI: [{p2_5:.4f}, {p97_5:.4f}]{qualification}")
+                dual_print(f"  Basic bootstrap 95% CI: [{2*point-p97_5:.4f}, {2*point-p2_5:.4f}]{qualification}")
+                dual_print(f"  Point percentile in bootstrap draws: {(kcor_series <= point).mean():.4f}")
     dual_print("\n" + "="*80)
-    dual_print("SUMMARY STATISTICS")
-    dual_print("="*80)
-    
-    for dose_num, dose_den in dose_pairs:
-        # Get all YearOfBirth values for this dose pair from stats
-        yob_keys = [key for key in dose_combo_stats.keys() if key[0] == dose_num and key[1] == dose_den]
-        
-        if not yob_keys:
-            continue
-        
-        # Sort YearOfBirth values using the same sort key
-        def age_sort_key_for_key(key):
-            yob = key[2]
-            return age_sort_key(yob)
-        
-        yob_keys_sorted = sorted(yob_keys, key=age_sort_key_for_key)
-        
-        for key in yob_keys_sorted:
-            dose_num_key, dose_den_key, yob = key
-            stats = dose_combo_stats[key]
-            kcor_values = stats["kcor_values"]
-            iterations = stats["iterations"]
-            num_iterations = stats["num_iterations"]
-            age_label = stats["age_label"]
-            
-            dual_print(f"\nDose combination: {dose_num} vs {dose_den} - {age_label}")
-            dual_print("-" * 60)
-            
-            point_values = kcor_values[iterations == 0]
-            point_estimate = point_values[0] if len(point_values) else np.nan
-            bootstrap_values = kcor_values[iterations != 0]
-            if len(bootstrap_values) == 0:
-                bootstrap_values = kcor_values
-            kcor_series = pd.Series(bootstrap_values)
-            
-            # Compute statistics
-            mean_kcor = kcor_series.mean()
-            median_kcor = kcor_series.median()
-            std_kcor = kcor_series.std()
-            min_kcor = kcor_series.min()
-            max_kcor = kcor_series.max()
-            
-            # Percentiles for 95% CI equivalent
-            p2_5 = kcor_series.quantile(0.025)
-            p97_5 = kcor_series.quantile(0.975)
-            p25 = kcor_series.quantile(0.25)
-            p75 = kcor_series.quantile(0.75)
-            has_point = pd.notna(point_estimate)
-            basic_low = 2 * point_estimate - p97_5 if has_point else np.nan
-            basic_high = 2 * point_estimate - p2_5 if has_point else np.nan
-            point_rank_pct = (kcor_series <= point_estimate).mean() if has_point else np.nan
-            
-            dual_print(f"  Iterations: {num_iterations}")
-            if has_point:
-                dual_print(f"  Point estimate (iteration 0): {point_estimate:.4f}")
-            dual_print(f"  Bootstrap draws: {len(kcor_series)}")
-            dual_print(f"  Bootstrap mean KCOR:   {mean_kcor:.4f}")
-            dual_print(f"  Bootstrap median KCOR: {median_kcor:.4f}")
-            dual_print(f"  Bootstrap Std Dev:     {std_kcor:.4f}")
-            dual_print(f"  Min:         {min_kcor:.4f}")
-            dual_print(f"  Max:         {max_kcor:.4f}")
-            dual_print(f"  2.5th %ile:  {p2_5:.4f}")
-            dual_print(f"  25th %ile:   {p25:.4f}")
-            dual_print(f"  75th %ile:   {p75:.4f}")
-            dual_print(f"  97.5th %ile: {p97_5:.4f}")
-            dual_print(f"  Percentile 95% CI: [{p2_5:.4f}, {p97_5:.4f}]")
-            if has_point:
-                dual_print(f"  Basic bootstrap 95% CI: [{basic_low:.4f}, {basic_high:.4f}]")
-                dual_print(f"  Point percentile in bootstrap draws: {point_rank_pct:.4f}")
-    
-    dual_print("\n" + "="*80)
+
 
 def main():
     if len(sys.argv) < 4 or len(sys.argv) > 5:
@@ -10095,6 +9985,124 @@ def main():
     completed_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     print(f"[KCOR] Completed at: {completed_at}")
     print(f"[KCOR] Elapsed time: {str(elapsed_td).split('.')[0]}")
+
+
+
+# Opening-rate calibration and nonlinear survivor model.
+def _survivor_module():
+    import sys
+    from pathlib import Path
+    parent = str(Path(__file__).resolve().parent)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    import kcor_survivor
+    return kcor_survivor
+
+
+def _sampling_diagnostics(deaths, risk, times, diag):
+    """Plug-in binomial residuals; screening only, not a calibrated fit test."""
+    from scipy.stats import binom
+    if deaths is None or risk is None or "fitted_weekly_hazard" not in diag:return
+    mask=np.asarray(diag["fit_mask_theta"],bool)
+    D=np.asarray(deaths,float);N=np.asarray(risk,float);t=np.asarray(times,float)
+    if D.shape!=mask.shape or N.shape!=mask.shape:return
+    D,N,t=D[mask],N[mask],t[mask]
+    q=np.asarray(diag["fitted_weekly_hazard"],float)
+    if q.shape!=D.shape:return
+    valid=np.isfinite(D)&np.isfinite(N)&np.isfinite(q)&(N>0)&(D>=0)&(D<=N)&(D==np.floor(D))&(N==np.floor(N))&(q>=0)
+    D,N,t,q=D[valid],N[valid],t[valid],q[valid]
+    if not len(D):return
+    p=-np.expm1(-q);mu=N*p;var=mu*(1-p)
+    residual=np.divide(D-mu,np.sqrt(var),out=np.full(len(D),np.nan),where=var>0)
+    prob=np.minimum(1.,2*np.minimum(binom.cdf(D,N,p),binom.sf(D-1,N,p)))
+    cutoff=.05/len(D)
+    rows=[dict(week=float(w),deaths=int(d),risk=int(n),expected=float(m),sd=float(np.sqrt(v)),pearson=float(z) if np.isfinite(z) else None,tail_probability=float(a),flag=bool(a<cutoff)) for w,d,n,m,v,z,a in zip(t,D,N,mu,var,residual,prob)]
+    diag.update(sampling_weeks=rows,sampling_flag=bool(np.any(prob<cutoff)),sampling_min_tail=float(prob.min()),sampling_threshold=float(cutoff),sampling_n=len(rows),sampling_pearson_sum=float(np.nansum(residual**2)))
+
+def _fit_early_calibrated_gamma(h_arr, t_rebased, quiet_mask, k_anchor_weeks,
+                                gamma_per_week, theta0_init=1.0, deaths_arr=None, *,
+                                marked_wave_mask=None):
+    parent = str(Path(__file__).resolve().parent)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    from kcor_early_fit import fit_proportional
+
+    h = np.asarray(h_arr, dtype=float)
+    t = np.asarray(t_rebased, dtype=float)
+    quiet = np.asarray(quiet_mask, dtype=bool)
+    deaths = np.asarray(deaths_arr, dtype=float) if deaths_arr is not None else None
+    if deaths is not None:
+        deaths = np.maximum(deaths, 0.) if deaths.shape == h.shape else None
+    if not np.isfinite(gamma_per_week) or gamma_per_week <= 0.:
+        return (np.nan, np.nan), dict(success=False, status="insufficient_data", message="bad_gamma",
+            n_fit=0, n_obs=0, fit_mask_theta=np.zeros(t.shape, dtype=bool), theta0_raw=np.nan)
+    config = get_theta_degenerate_fit_config()
+    return fit_proportional(h, t, quiet, k_anchor_weeks, gamma_per_week, deaths,
+                            int(config.get("min_quiet_deaths", 30)),
+                            float(config.get("theta0_max", 500.)), marked_wave_mask)
+
+
+def fit_theta0_gompertz(h_arr, t_rebased, quiet_mask, k_anchor_weeks,
+                       gamma_per_week, theta0_init=1.0, deaths_arr=None, *,
+                       joint_seed=False, iso_week=None, wave=None, alpha=None, risk_arr=None, history_complete=True):
+    """Fit frailty with the baseline rate calibrated to opening survival."""
+    from types import SimpleNamespace
+    t = np.asarray(t_rebased)
+    if not history_complete:
+        return (np.nan, np.nan), dict(success=False, status="missing_week_history",
+            message="Missing calendar week in fixed cohort history", n_fit=0, n_obs=0,
+            fit_mask_theta=np.zeros(t.shape, dtype=bool), theta0_raw=np.nan)
+    # Fit only the observed prefix when opening risk counts are supplied.
+    # Pad the diagnostic fitting mask back to the original workbook shape.
+    if risk_arr is not None:
+        risk = np.asarray(risk_arr, dtype=float)
+        if risk.shape == t.shape:
+            empty = np.flatnonzero(risk <= 0.)
+            if empty.size:
+                stop = int(empty[0])
+                if not stop:
+                    return (np.nan, np.nan), dict(success=False, status="risk_set_exhausted",
+                        message="No positive opening risk set", n_fit=0, n_obs=0,
+                        fit_mask_theta=np.zeros(t.shape, dtype=bool), theta0_raw=np.nan)
+                result, diag = fit_theta0_gompertz(np.asarray(h_arr)[:stop], t[:stop], np.asarray(quiet_mask)[:stop],
+                    k_anchor_weeks, gamma_per_week, theta0_init,
+                    None if deaths_arr is None else np.asarray(deaths_arr)[:stop], joint_seed=joint_seed,
+                    iso_week=None if iso_week is None else np.asarray(iso_week)[:stop], wave=wave, alpha=alpha,
+                    risk_arr=risk[:stop], history_complete=history_complete)
+                mask = np.zeros(t.shape, dtype=bool)
+                mask[:stop] = np.asarray(diag.get("fit_mask_theta", np.zeros(stop, dtype=bool)), dtype=bool)
+                diag["fit_mask_theta"] = mask
+                return result, diag
+    if wave is None and iso_week is not None:
+        cfg = get_covid_correction_config()
+        if cfg and cfg["apply_correction"]:
+            a = cfg["start_dt"].isocalendar()
+            b = cfg["end_dt"].isocalendar()
+            iso = np.asarray(iso_week)
+            active = (iso >= a.year*100+a.week) & (iso <= b.year*100+b.week) & (t >= 0)
+            if active.any():
+                wave = (float(t[active][0]), float(t[active][-1]))
+                alpha = cfg["apply_alpha"]
+    if wave is not None and alpha is not None:
+        model = SimpleNamespace(**globals())
+        fit = _survivor_module().make_fitter(model, wave, float(alpha))
+        result,diag=fit(h_arr, t_rebased, quiet_mask, k_anchor_weeks, gamma_per_week,
+                   theta0_init, deaths_arr)
+    else:
+        result,diag=_fit_early_calibrated_gamma(h_arr, t_rebased, quiet_mask, k_anchor_weeks,
+                                               gamma_per_week, theta0_init, deaths_arr)
+    # Opening survival calibrates k analytically, without a solver bound on k.
+    diag["k_hit_bound"] = False
+    _sampling_diagnostics(deaths_arr,risk_arr,t,diag)
+    return result,diag
+
+
+def apply_nph_correction_post_inversion(*args, **kwargs):
+    from types import SimpleNamespace
+    model = SimpleNamespace(**globals())
+    model.apply_nph_correction_post_inversion = _apply_nph_identity_or_fallback
+    return _survivor_module().make_correction(model)(*args, **kwargs)
+
 
 if __name__ == "__main__":
     main()

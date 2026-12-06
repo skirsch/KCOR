@@ -173,3 +173,13 @@ python3 code/KCOR.py data/Czech/KCOR_CMR_MC.xlsx data/Czech/KCOR_MC.xlsx \
 - Results: Main matched origin/main before commit; source syntax, JSON and workbook package checks passed. Existing simulation audit reports record passed checks. Ignored Python caches were excluded. No production model changes or expensive simulation reruns.
 - Next steps: Commit and push this reviewed snapshot; verify remote head.
 - Publication check note: staged whitespace warnings are confined to the frozen PR6 source snapshot; preserved verbatim for provenance. The remaining staged files pass git diff --check.
+
+
+## 2026-12-05 â€” Merge PR #6 and promote m206 to the default
+
+- What we did: merged Jasmin's PR #6 (head 9218a2b5, merge ac6b23b5); at the user's explicit request promoted its verified m206 runtime, supporting modules, Czech identified-only configuration, and regression checks to the standard pipeline, labeled v7.7 (m206).
+- Command / executable: m206 materializer verification; WSL pytest; test/test_bootstrap_only_intervals.py (19 draws); standard code/KCOR.py CLI (3 draws); current_validation/verify_workbook.py (three originals plus five draws each); make -n KCOR.
+- Outputs: process/pr6-promotion/README.md, promoted-files.txt, workbook-check.json; local smoke workbooks and logs in the same directory.
+- Results: candidate and root suites each 52 passed with one unchanged legacy CFR configuration failure reproduced before promotion; bootstrap and CLI checks passed; workbook replay maximum difference 2.22e-16. Fixed missing test helper/figure integration before final suite. Frozen sources verify after restoring LF bytes of unchanged Windows working copies. Prior local investigation changes preserved separately.
+- Next steps: regenerate desired empirical outputs with the new default; existing workbooks remain historical. Coverage and causal limitations remain documented in m206. No full Czech production rerun was requested or performed.
+- Cleanup: automatic approval review rejected removal of the owned review worktree and materialized copy (blocked by policy); retained 4,718,525,796 bytes until cleanup is permitted. Small validation outputs retained as evidence.

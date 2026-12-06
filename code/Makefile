@@ -34,7 +34,9 @@ KCOR_MC_OUTPUT   = ../data/$(DATASET)/KCOR_MC.xlsx
 KCOR: $(KCOR_OUTPUT)
 
 # KCOR analysis depends on CMR output and KCOR.py script
-$(KCOR_OUTPUT): $(CMR_OUTPUT) KCOR.py $(DATASET_YAML)
+KCOR_RUNTIME := KCOR.py bootstrap_reporting.py fixed_cohort_history.py kcor_early_fit.py kcor_survivor.py manufacturer_history.py pooling.py
+
+$(KCOR_OUTPUT): $(CMR_OUTPUT) $(KCOR_RUNTIME) $(DATASET_YAML)
 	@echo "Running KCOR analysis..."
 	$(PYTHON) KCOR.py $(CMR_OUTPUT) $(KCOR_OUTPUT) "Primary Analysis" KCOR_summary.log
 	@echo "KCOR analysis complete!"
@@ -140,7 +142,7 @@ $(MC_OUTPUT): $(INPUT_DATA) KCOR_CMR.py $(MC_STAMP) | ../data/$(DATASET)
 	@ls -lh $(MC_OUTPUT)
 	@echo "Monte Carlo CMR aggregation complete!"
 
-$(KCOR_MC_OUTPUT): $(MC_OUTPUT) KCOR.py | ../data/$(DATASET)
+$(KCOR_MC_OUTPUT): $(MC_OUTPUT) $(KCOR_RUNTIME) $(DATASET_YAML) | ../data/$(DATASET)
 	@echo "Running KCOR analysis on Monte Carlo CMR data..."
 	@echo "  Input: $(MC_OUTPUT)"
 	@echo "  Output: $(KCOR_MC_OUTPUT)"
@@ -226,7 +228,7 @@ help:
 ## Minimal sensitivity plumbing target (kept for convenience)
 # Runs KCOR6 sensitivity analysis varying baseline weeks × quiet-start offsets.
 # Outputs grid tables (offsets as columns, baseline weeks as rows) per cohort with KCOR values.
-sensitivity: $(CMR_OUTPUT) KCOR.py | ../data/$(DATASET)
+sensitivity: $(CMR_OUTPUT) $(KCOR_RUNTIME) $(DATASET_YAML) | ../data/$(DATASET)
 	@echo "[sensitivity] Environment:"
 	@echo "  SA_COHORTS           = $(SA_COHORTS)"
 	@echo "  SA_DOSE_PAIRS        = $(SA_DOSE_PAIRS)"

@@ -650,10 +650,24 @@ if MONTE_CARLO_MODE:
     # Store in module-level variable for fork() copy-on-write access (no pickling!)
     _master_monte_carlo_global = master_monte_carlo
     master_count = len(master_monte_carlo)
+    # Bounds describe the actual selected birth-frame policy, including the
+    # existing 1920-2005 eligibility filter, not the min/max sampled in a draw.
+    mc_source_yob_start = max(MC_YOB_START, 1920)
+    mc_source_yob_end = min(MC_YOB_END, 2005)
+    if (master_monte_carlo['YearOfBirth'] == -1).any():
+        mc_source_yob_start = -1
+        mc_source_yob_end = max(mc_source_yob_end, -1)
     print(f"  Master Monte Carlo population: {master_count:,} records (alive at start of enrollment week, YOB {MC_YOB_START}-{MC_YOB_END})")
     print(f"  Will perform {MC_ITERATIONS} bootstrap iterations using {MC_THREADS} parallel processes")
+    if not master_count or MC_ITERATIONS < 1:
+        raise ValueError("Monte Carlo requires a nonempty enrollment master and at least one iteration (the original)")
+    # Use the original master's last recorded date for every resample, not
+    # each draw's last event. Do not extend beyond the observed calendar.
+    mc_observation_end = master_monte_carlo[dose_date_columns + ['DateOfDeath']].max().max()
+    if pd.isna(mc_observation_end) or mc_observation_end < enrollment_date_mc:
+        raise ValueError("Monte Carlo master has no recorded follow-up at or after enrollment")
 
-def process_enrollment_data(a_copy, enrollment_date, enroll_week_str, max_dose=6, monte_carlo_mode=False, iteration=None):
+def process_enrollment_data(a_copy, enrollment_date, enroll_week_str, max_dose=6, monte_carlo_mode=False, iteration=None, observation_end=None):
     """
     Core processing function for a given dataset and enrollment date.
     This function is shared between Monte Carlo and normal modes.
@@ -666,6 +680,7 @@ def process_enrollment_data(a_copy, enrollment_date, enroll_week_str, max_dose=6
                   For Monte Carlo mode, use max_dose=3 to treat dose 3 as "3 or more doses".
         monte_carlo_mode: If True, filter output to only post-enrollment weeks (reduces grid size).
         iteration: Optional iteration number for progress tracking (Monte Carlo mode only)
+        observation_end: Fixed last observed date from the original MC master, shared by all resamples.
     
     Returns:
         tuple: (out, alive_at_enroll, all_weeks, week_index, pop_base)
@@ -796,10 +811,17 @@ def process_enrollment_data(a_copy, enrollment_date, enroll_week_str, max_dose=6
     if 'Date_SixthDose' in a_copy.columns:
         date_cols_to_concat.append(a_copy['Date_SixthDose'])
     all_dates = pd.concat(date_cols_to_concat).dropna()
-    min_week = all_dates.min().isocalendar().week
-    min_year = all_dates.min().isocalendar().year
-    max_week = all_dates.max().isocalendar().week
-    max_year = all_dates.max().isocalendar().year
+    if monte_carlo_mode:
+        # The sampled risk set is known at enrollment even if this draw has
+        # no events in that week (or no events at all).
+        first_date = enrollment_date
+        last_date = observation_end if observation_end is not None else all_dates.max()
+        if pd.isna(last_date) or last_date < first_date:
+            raise ValueError("Monte Carlo requires an observed calendar through enrollment")
+    else:
+        first_date, last_date = all_dates.min(), all_dates.max()
+    min_year, min_week, _ = first_date.isocalendar()
+    max_year, max_week, _ = last_date.isocalendar()
     
     _progress(f"Building week list (from {min_year}-{min_week:02d} to {max_year}-{max_week:02d})...")
     # Build all weeks between min and max
@@ -921,11 +943,9 @@ def process_enrollment_data(a_copy, enrollment_date, enroll_week_str, max_dose=6
     # For Monte Carlo mode: (Week, YearOfBirth, Dose) - include individual birth years (1930-1960)
     # For normal mode: (Week, YearOfBirth, Sex, DCCI, Dose) - full grid
     if monte_carlo_mode:
-        # Grid: weeks × YearOfBirth (1930-1960) × doses
-        # Get unique YearOfBirth values from a_copy (should be 1930-1960 based on master population filter)
-        unique_yobs = sorted(a_copy['YearOfBirth'].unique())
-        # Filter to valid birth years (1930-1960)
-        unique_yobs = [yob for yob in unique_yobs if 1930 <= yob <= 1960]
+        # The master already applies the configured birth range. Construct
+        # the grid from the eligible sampled people without a second range.
+        unique_yobs = sorted(alive_at_enroll['YearOfBirth'].unique())
         
         weeks_df = pd.DataFrame({'ISOweekDied': all_weeks})
         yob_df = pd.DataFrame({'YearOfBirth': unique_yobs})
@@ -1001,8 +1021,9 @@ def process_enrollment_data(a_copy, enrollment_date, enroll_week_str, max_dose=6
             columns='dose_group',
             values='pop',
             fill_value=0
-        ).reset_index()
-        # Rename columns to pop_dose0, pop_dose1, etc.
+        ).reindex(columns=range(max_dose + 1), fill_value=0).reset_index()
+        # Retain a true zero for any missing configured dose. This also
+        # preserves dose identities when the observed doses are not consecutive.
         pop_base_pivot.columns = ['YearOfBirth'] + [f'pop_dose{d}' for d in range(max_dose + 1)]
         # Merge enrollment counts into output grid
         out = out.merge(pop_base_pivot, on=['YearOfBirth'], how='left')
@@ -1288,6 +1309,27 @@ def process_enrollment_data(a_copy, enrollment_date, enroll_week_str, max_dose=6
         cols.insert(insert_at, 'Dead_COVID')
         out = out[cols]
 
+    if monte_carlo_mode:
+        # Reconcile each underlying population and death cell to sampled
+        # records before building aggregates. Comparing only emitted cells
+        # to emitted totals could miss dropped people in both.
+        keys = ['YearOfBirth', 'Dose']
+        expected_open = alive_at_enroll.groupby(['YearOfBirth', 'dose_group']).size().rename_axis(keys)
+        actual_open = out.loc[out['ISOweekDied'] == enroll_week_str].set_index(keys)['Alive']
+        selected_deaths = alive_at_enroll[alive_at_enroll['DateOfDeath'].notna()]
+        death_keys = ['ISOweekDied'] + keys
+        expected_deaths = selected_deaths.groupby(['WeekOfDeath', 'YearOfBirth', 'dose_group']).size().rename_axis(death_keys)
+        actual_deaths = out.set_index(death_keys)['Dead']
+        for label, expected, actual in (('opening risk', expected_open, actual_open),
+                                        ('deaths', expected_deaths, actual_deaths)):
+            if (not actual.index.is_unique or not expected.index.isin(actual.index).all()
+                    or not np.array_equal(expected.reindex(actual.index, fill_value=0).to_numpy(), actual.to_numpy())):
+                raise ValueError(f"Monte Carlo {label} does not reconcile to sampled person records")
+        if len(alive_at_enroll) != len(a_copy) or int(actual_open.sum()) != len(a_copy):
+            raise ValueError("Monte Carlo enrollment risk does not reconcile to sampled population size")
+        if (out['Dead'] > out['Alive']).any():
+            raise ValueError("Monte Carlo deaths exceed the sampled weekly risk set")
+
     # Convert DateDied back to string for Excel after computations
     out['DateDied'] = out['DateDied'].dt.strftime('%Y-%m-%d')
     
@@ -1343,6 +1385,7 @@ def process_monte_carlo_iteration(args):
                 max_dose=int(MC_MAX_DOSE_EFFECTIVE) if MC_MAX_DOSE_EFFECTIVE is not None else 3,
                 monte_carlo_mode=True,
                 iteration=iteration,
+                observation_end=mc_observation_end,
             )
             print(f"[Iteration {iteration}] Enrollment data processed (output: {len(out)} rows)", flush=True)
         except Exception as e:
@@ -1387,6 +1430,12 @@ def process_monte_carlo_iteration(args):
         # Add iteration identifier column
         out_mc_final = out_mc_final[['ISOweekDied', 'YearOfBirth', 'Dose', 'DateDied', 'Dead', 'Alive']].copy()
         out_mc_final['mc_id'] = iteration  # Add iteration identifier
+        # Persist the producer's scope independently of the reader's
+        # display-range settings and external-workbook conventions.
+        out_mc_final['MCSourceYOBStart'] = mc_source_yob_start
+        out_mc_final['MCSourceYOBEnd'] = mc_source_yob_end
+        out_mc_final['MCDoseCap'] = MC_MAX_DOSE_EFFECTIVE
+        out_mc_final['MCPlannedDraws'] = MC_ITERATIONS - 1
         
         print(f"[Iteration {iteration}] Writing CSV file...", flush=True)
         # Write to temporary CSV file instead of returning DataFrame
@@ -1454,106 +1503,113 @@ if MONTE_CARLO_MODE:
     temp_files = {}
     completed_count = 0
     
-    # Use 'fork' start method on Linux (copy-on-write, no pickling needed!)
-    # On Windows this will fail, but user is on WSL/Linux
-    try:
-        ctx = get_context('fork')
-        print(f"  Using 'fork' start method - DataFrame accessed via copy-on-write (no pickling!)")
-    except ValueError:
-        # Fallback to default if 'fork' not available
-        print("  WARNING: 'fork' start method not available, using default (may require pickling)")
-        ctx = get_context()
-    
-    with ctx.Pool(processes=MC_THREADS) as pool:
-        # Submit all tasks - master_monte_carlo accessed via module-level variable (copy-on-write, no pickling!)
-        async_results = []
+    # A single worker can execute directly. This also permits the actual
+    # converter to run on platforms without the fork start method.
+    if MC_THREADS == 1:
         for args in iteration_args:
             iteration = args[0]
-            async_result = pool.apply_async(process_monte_carlo_iteration, (args,))
-            async_results.append((iteration, async_result))
-        
-        # Wait for all tasks to complete (process results as they finish, not in order)
-        remaining = dict(async_results)  # {iteration: async_result}
-        last_progress_time = datetime.datetime.now()
-        last_completed_count = 0
-        
-        while remaining:
-            # Check which tasks are ready (non-blocking check)
-            ready_iterations = []
-            import time as time_module
-            for iteration, async_result in list(remaining.items()):
-                try:
-                    is_ready = async_result.ready()
-                    if is_ready:
-                        ready_iterations.append(iteration)
-                except Exception as e:
-                    pass
-            
-            # Process ready tasks
-            for iteration in ready_iterations:
-                async_result = remaining.pop(iteration)
-                try:
-                    # Get result (should be immediate since ready() returned True)
-                    # Use timeout to detect if get() hangs (shouldn't happen if ready() is True, but be safe)
+            process_monte_carlo_iteration(args)
+            marker_file = os.path.join(temp_dir, f"mc_iteration_{iteration}.done")
+            with open(marker_file, 'r') as f:
+                temp_files[iteration] = f.read().strip()
+            os.remove(marker_file)
+    else:
+        # Use 'fork' start method on Linux (copy-on-write, no pickling needed!)
+        # On Windows this will fail, but user is on WSL/Linux
+        try:
+            ctx = get_context('fork')
+            print(f"  Using 'fork' start method - DataFrame accessed via copy-on-write (no pickling!)")
+        except ValueError:
+            raise RuntimeError("Parallel Monte Carlo requires fork; use MC_THREADS=1 on this platform")
+
+        with ctx.Pool(processes=MC_THREADS) as pool:
+            # Submit all tasks - master_monte_carlo accessed via module-level variable (copy-on-write, no pickling!)
+            async_results = []
+            for args in iteration_args:
+                iteration = args[0]
+                async_result = pool.apply_async(process_monte_carlo_iteration, (args,))
+                async_results.append((iteration, async_result))
+
+            # Wait for all tasks to complete (process results as they finish, not in order)
+            remaining = dict(async_results)  # {iteration: async_result}
+            last_progress_time = datetime.datetime.now()
+            last_completed_count = 0
+
+            while remaining:
+                # Check which tasks are ready (non-blocking check)
+                ready_iterations = []
+                import time as time_module
+                for iteration, async_result in list(remaining.items()):
                     try:
-                        async_result.get(timeout=5)  # Increased timeout to 5s to be safe
-                    except Exception as get_error:
-                        # Even if get() fails, check if marker file exists (process might have completed)
+                        is_ready = async_result.ready()
+                        if is_ready:
+                            ready_iterations.append(iteration)
+                    except Exception as e:
+                        pass
+
+                # Process ready tasks
+                for iteration in ready_iterations:
+                    async_result = remaining.pop(iteration)
+                    try:
+                        # Get result (should be immediate since ready() returned True)
+                        # Use timeout to detect if get() hangs (shouldn't happen if ready() is True, but be safe)
+                        try:
+                            async_result.get(timeout=5)  # Increased timeout to 5s to be safe
+                        except Exception as get_error:
+                            # Even if get() fails, check if marker file exists (process might have completed)
+                            marker_file = os.path.join(temp_dir, f"mc_iteration_{iteration}.done")
+                            if os.path.exists(marker_file):
+                                # Process completed but get() failed - continue processing
+                                pass
+                            else:
+                                # Process didn't complete - re-raise to handle in outer exception handler
+                                raise
+                        completed_count += 1
+
+                        # Read the temp file path from marker file
                         marker_file = os.path.join(temp_dir, f"mc_iteration_{iteration}.done")
                         if os.path.exists(marker_file):
-                            # Process completed but get() failed - continue processing
-                            pass
-                        else:
-                            # Process didn't complete - re-raise to handle in outer exception handler
-                            raise
-                    completed_count += 1
-                    
-                    # Read the temp file path from marker file
-                    marker_file = os.path.join(temp_dir, f"mc_iteration_{iteration}.done")
-                    if os.path.exists(marker_file):
-                        with open(marker_file, 'r') as f:
-                            temp_file = f.read().strip()
-                        temp_files[iteration] = temp_file
-                        os.remove(marker_file)  # Clean up marker
-                    else:
-                        # Fallback: construct expected temp file path
-                        temp_file = os.path.join(temp_dir, f"mc_iteration_{iteration}.csv")
-                        if os.path.exists(temp_file):
+                            with open(marker_file, 'r') as f:
+                                temp_file = f.read().strip()
                             temp_files[iteration] = temp_file
-                    
-                    timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                    elapsed = (datetime.datetime.now() - start_time).total_seconds()
-                    print(f"  [Iteration {iteration}] Completed - {completed_count}/{MC_ITERATIONS} complete at {timestamp} (elapsed: {elapsed:.1f}s)", flush=True)
-                    last_progress_time = datetime.datetime.now()
-                    last_completed_count = completed_count
-                except Exception as e:
-                    import traceback
-                    print(f"  ERROR: Iteration {iteration} failed: {e}", flush=True)
-                    print(f"  Traceback: {traceback.format_exc()}", flush=True)
-                    # Try to read partial results if CSV exists
-                    temp_file = os.path.join(temp_dir, f"mc_iteration_{iteration}.csv")
-                    if os.path.exists(temp_file):
-                        temp_files[iteration] = temp_file
-            
-            # If no tasks are ready, wait a bit before checking again
-            if remaining and not ready_iterations:
-                import time
-                time.sleep(0.5)  # Check every 0.5 seconds
-                
-                # Warn if no progress for a while
-                time_since_progress = (datetime.datetime.now() - last_progress_time).total_seconds()
-                if time_since_progress > 300:  # 5 minutes with no progress
-                    stuck_iterations = list(remaining.keys())
-                    print(f"  WARNING: No progress for {time_since_progress:.0f} seconds. Still waiting for iterations: {stuck_iterations}", flush=True)
-                    
-                    # After 10 minutes of no progress, terminate stuck processes and exit with error
-                    if time_since_progress > 600:  # 10 minutes
-                        print(f"  ERROR: Processes stuck for {time_since_progress:.0f} seconds. Terminating pool and exiting.", flush=True)
-                        # Break out of loop - pool will be terminated by context manager
-                        break
-                    
-                    last_progress_time = datetime.datetime.now()  # Reset to avoid spam
-    
+                            os.remove(marker_file)  # Clean up marker
+                        else:
+                            raise RuntimeError(f"Iteration {iteration} has no completion marker")
+
+                        timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                        elapsed = (datetime.datetime.now() - start_time).total_seconds()
+                        print(f"  [Iteration {iteration}] Completed - {completed_count}/{MC_ITERATIONS} complete at {timestamp} (elapsed: {elapsed:.1f}s)", flush=True)
+                        last_progress_time = datetime.datetime.now()
+                        last_completed_count = completed_count
+                    except Exception as e:
+                        import traceback
+                        print(f"  ERROR: Iteration {iteration} failed: {e}", flush=True)
+                        print(f"  Traceback: {traceback.format_exc()}", flush=True)
+                        # Do not treat incomplete CSVs as successful draws.
+
+                # If no tasks are ready, wait a bit before checking again
+                if remaining and not ready_iterations:
+                    import time
+                    time.sleep(0.5)  # Check every 0.5 seconds
+
+                    # Warn if no progress for a while
+                    time_since_progress = (datetime.datetime.now() - last_progress_time).total_seconds()
+                    if time_since_progress > 300:  # 5 minutes with no progress
+                        stuck_iterations = list(remaining.keys())
+                        print(f"  WARNING: No progress for {time_since_progress:.0f} seconds. Still waiting for iterations: {stuck_iterations}", flush=True)
+
+                        # After 10 minutes of no progress, terminate stuck processes and exit with error
+                        if time_since_progress > 600:  # 10 minutes
+                            print(f"  ERROR: Processes stuck for {time_since_progress:.0f} seconds. Terminating pool and exiting.", flush=True)
+                            # Break out of loop - pool will be terminated by context manager
+                            break
+
+                        last_progress_time = datetime.datetime.now()  # Reset to avoid spam
+
+    missing = sorted(set(range(MC_ITERATIONS)) - set(temp_files))
+    if missing:
+        raise RuntimeError(f"Monte Carlo generation incomplete; missing iterations {missing}. No workbook published.")
+
     end_time = datetime.datetime.now()
     elapsed = (end_time - start_time).total_seconds()
     print(f"\nCompleted all {MC_ITERATIONS} iterations in {elapsed:.1f} seconds ({elapsed/MC_ITERATIONS:.2f} seconds per iteration)")
@@ -1689,121 +1745,18 @@ else:
             print(f"  ERROR: Failed to write summary sheet: {e}")
             print(f"  Traceback: {traceback.format_exc()}")
         
-        # Write MFG-specific per-week series for doses 2,3,4 as auxiliary sheets
-        try:
-            def build_mfg_out_for_dose(dose_num: int, mfg_label: str) -> pd.DataFrame:
-                # Subset individuals whose dose{d} manufacturer matches label
-                mcol = {2: 'Dose2_MFG', 3: 'Dose3_MFG', 4: 'Dose4_MFG'}.get(dose_num)
-                if not mcol:
-                    return pd.DataFrame()
-                # Get a_var from the helper function's scope - we need to reconstruct it
-                # For now, use a_copy and filter by manufacturer
-                a_var_local = a_copy.copy()
-                _bypass_freeze = str(os.environ.get('BYPASS_FREEZE','')).strip().lower() in ('1','true','yes')
-                if not _bypass_freeze:
-                    for _col in ['Date_FirstDose','Date_SecondDose','Date_ThirdDose','Date_FourthDose','Date_FifthDose','Date_SixthDose']:
-                        if _col in a_var_local.columns:
-                            a_var_local.loc[a_var_local[_col] >= enrollment_date, _col] = pd.NaT
-                
-                sub = a_var_local[(a_var_local[mcol] == mfg_label)].copy()
-                if sub.empty:
-                    return pd.DataFrame()
-                # Deaths per week for those at dose==dose_num at week start
-                wk_monday = pd.to_datetime(sub['WeekOfDeath'] + '-1', format='%G-%V-%u', errors='coerce')
-                d_w = (
-                    (dose_num == 1) & (sub['Date_FirstDose'].notna() & (sub['Date_FirstDose'] < wk_monday))
-                ) | (
-                    (dose_num == 2) & (sub['Date_SecondDose'].notna() & (sub['Date_SecondDose'] < wk_monday))
-                ) | (
-                    (dose_num == 3) & (sub['Date_ThirdDose'].notna() & (sub['Date_ThirdDose'] < wk_monday))
-                ) | (
-                    (dose_num == 4) & (sub['Date_FourthDose'].notna() & (sub['Date_FourthDose'] < wk_monday))
-                )
-                sub = sub.assign(_at_dose_week=np.where(d_w, dose_num, 0))
-                mask_deaths_sub = sub['DateOfDeath'].notnull() & sub['WeekOfDeath'].notna() & (sub['_at_dose_week'] == dose_num)
-                deaths_sub = (
-                    sub[mask_deaths_sub]
-                      .groupby(['WeekOfDeath','YearOfBirth','Sex','DCCI'])
-                      .size()
-                      .reset_index(name='dead')
-                )
-                obs = deaths_sub.rename(columns={'WeekOfDeath':'ISOweekDied'})
-                obs['ISOweekDied'] = obs['ISOweekDied'].astype(str)
-                # Build nodose grid and attach WeekIdx
-                weeks_df2 = pd.DataFrame({'ISOweekDied': all_weeks})
-                nodose2 = sub[['YearOfBirth','Sex','DCCI']].drop_duplicates().copy()
-                weeks_df2['__k'] = 1
-                nodose2['__k'] = 1
-                grid2 = weeks_df2.merge(nodose2, on='__k', how='left').drop(columns='__k')
-                grid2['WeekIdx'] = grid2['ISOweekDied'].map(week_index).astype(int)
-                # Attach deaths
-                out2 = grid2.merge(obs, on=['ISOweekDied','YearOfBirth','Sex','DCCI'], how='left')
-                out2['dead'] = out2['dead'].fillna(0).astype(int)
-                # Transitions into dose d and out to d+1 for this subset
-                date_col_d = {1:'Date_FirstDose',2:'Date_SecondDose',3:'Date_ThirdDose',4:'Date_FourthDose'}[dose_num]
-                date_col_next = {1:'Date_SecondDose',2:'Date_ThirdDose',3:'Date_FourthDose',4:'Date_FifthDose'}.get(dose_num)
-                # Inflow to d
-                wk_in = sub[date_col_d].dt.strftime('%G-%V')
-                t_in = sub.loc[wk_in.notna(), ['YearOfBirth','Sex','DCCI']].copy()
-                t_in['ISOweekDied'] = wk_in[wk_in.notna()].values
-                t_in = t_in.groupby(['ISOweekDied','YearOfBirth','Sex','DCCI']).size().reset_index(name='trans_in')
-                # Outflow to d+1 (if next dose exists)
-                if date_col_next in sub.columns:
-                    wk_out = sub[date_col_next].dt.strftime('%G-%V')
-                    t_out = sub.loc[wk_out.notna(), ['YearOfBirth','Sex','DCCI']].copy()
-                    t_out['ISOweekDied'] = wk_out[wk_out.notna()].values
-                    t_out = t_out.groupby(['ISOweekDied','YearOfBirth','Sex','DCCI']).size().reset_index(name='trans_out')
-                else:
-                    t_out = pd.DataFrame(columns=['ISOweekDied','YearOfBirth','Sex','DCCI','trans_out'])
-                # Merge transitions onto grid and compute cumulative prev (shifted)
-                trans2 = grid2.merge(t_in, on=['ISOweekDied','YearOfBirth','Sex','DCCI'], how='left')
-                trans2 = trans2.merge(t_out, on=['ISOweekDied','YearOfBirth','Sex','DCCI'], how='left')
-                trans2[['trans_in','trans_out']] = trans2[['trans_in','trans_out']].fillna(0).astype(int)
-                trans2 = trans2.sort_values(['YearOfBirth','Sex','DCCI','WeekIdx'])
-                cum_in_prev = trans2.groupby(['YearOfBirth','Sex','DCCI'])['trans_in'].cumsum().shift(fill_value=0)
-                cum_out_prev = trans2.groupby(['YearOfBirth','Sex','DCCI'])['trans_out'].cumsum().shift(fill_value=0)
-                out2 = out2.merge(trans2[['ISOweekDied','YearOfBirth','Sex','DCCI']].assign(cum_in_prev=cum_in_prev, cum_out_prev=cum_out_prev),
-                                  on=['ISOweekDied','YearOfBirth','Sex','DCCI'], how='left')
-                out2[['cum_in_prev','cum_out_prev']] = out2[['cum_in_prev','cum_out_prev']].fillna(0).astype(int)
-                # Cumulative prior-week deaths per combo
-                out2 = out2.sort_values(['YearOfBirth','Sex','DCCI','WeekIdx'])
-                out2['cumDead_prev'] = (
-                    out2.groupby(['YearOfBirth','Sex','DCCI'])['dead']
-                        .cumsum()
-                        .shift(fill_value=0)
-                )
-                # Alive for dose d, mfg label
-                out2['Alive'] = np.maximum(out2['cum_in_prev'] - out2['cum_out_prev'] - out2['cumDead_prev'], 0).astype(int)
-                # First week boundary: 0 alive (since no prior inflow)
-                first_mask2 = out2['ISOweekDied'] == all_weeks[0]
-                out2.loc[first_mask2, 'Alive'] = 0
-                out2['Dead'] = out2['dead'].astype(int)
-                out2['Dose'] = dose_num
-                out2['MFG'] = mfg_label
-                out2['DateDied'] = pd.to_datetime(out2['ISOweekDied'] + '-1', format='%G-%V-%u').dt.strftime('%Y-%m-%d')
-                return out2[['ISOweekDied','DateDied','YearOfBirth','Sex','DCCI','Dose','MFG','Alive','Dead']]
+        # Partition the same fixed enrollment population by manufacturer.
+        from manufacturer_history import TARGETS, build_history, reconcile
+        if sheet_name in TARGETS and str(os.environ.get("BYPASS_FREEZE","")).strip().lower() not in ("1","true","yes"):
+            dnum = TARGETS[sheet_name]
+            history = (build_history(alive_at_enroll, enrollment_date, all_weeks, dnum)
+                       if f"Dose{dnum}_MFG" in alive_at_enroll else pd.DataFrame())
+            if not history.empty:
+                reconcile(history, out, enrollment_date, dnum)
+                mfg_sheet = f"{sheet_name}_MFG_D{dnum}"
+                history.to_excel(excel_writer, sheet_name=mfg_sheet, index=False)
+                print(f"  Wrote manufacturer-specific sheet: {mfg_sheet}")
 
-            # For specific doses per enrollment, create M/P sheets
-            d_targets = []
-            if enroll_date_str in ('2021-24','2021_24'):
-                d_targets.append(2)
-            if enroll_date_str in ('2022-06','2022_06'):
-                d_targets.append(3)
-            if enroll_date_str in ('2022-47','2022_47'):
-                d_targets.append(4)
-            for dnum in d_targets:
-                frames = []
-                for lab in ['P','M','O']:
-                    dfm = build_mfg_out_for_dose(dnum, lab)
-                    if not dfm.empty:
-                        frames.append(dfm)
-                if frames:
-                    mfg_sheet = f"{sheet_name}_MFG_D{dnum}"
-                    pd.concat(frames, ignore_index=True).to_excel(excel_writer, sheet_name=mfg_sheet, index=False)
-                    print(f"  Wrote manufacturer-specific sheet: {mfg_sheet}")
-        except Exception as e:
-            print(f"CAUTION: Failed to write MFG-specific sheets: {e}")
-        
         print(f"Added sheet {sheet_name} to {excel_out_path}")
         print(f"Completed enrollment date {enroll_date_str} at {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         print("=" * 60)
