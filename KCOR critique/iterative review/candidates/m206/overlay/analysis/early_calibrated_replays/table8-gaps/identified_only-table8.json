@@ -1,0 +1,350 @@
+{
+  "2021_24": {
+    "point": [
+      1.0142878496125547,
+      1.0348727627191587,
+      1.0202949420270264
+    ],
+    "lower": [
+      0.9609543803576527,
+      0.9822662241079558,
+      0.9665405948628152
+    ],
+    "upper": [
+      1.0649901158952504,
+      1.0991302986955838,
+      1.0883924589991492
+    ],
+    "point_contributors": [
+      [
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true
+      ]
+    ],
+    "composition_changed_draws": [
+      0,
+      0,
+      0
+    ],
+    "valid_draws": [
+      999,
+      999,
+      999
+    ],
+    "insufficient_signal_draws_any_group": 0,
+    "unsuccessful_group_fits": 0,
+    "diagnostics": {
+      "1/0": {
+        "insufficient_signal": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "residual_screen": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        },
+        "residual_screen_unavailable": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "theta_upper_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "baseline_rate_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "weak_identification": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "insufficient_deaths": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "failed_fit": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "legacy_relative_error": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "gap_clamp": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        }
+      },
+      "2/0": {
+        "insufficient_signal": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "residual_screen": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        },
+        "residual_screen_unavailable": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "theta_upper_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "baseline_rate_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "weak_identification": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "insufficient_deaths": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "failed_fit": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "legacy_relative_error": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "gap_clamp": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        }
+      },
+      "2/1": {
+        "insufficient_signal": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "residual_screen": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        },
+        "residual_screen_unavailable": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "theta_upper_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "baseline_rate_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "weak_identification": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "insufficient_deaths": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "failed_fit": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "legacy_relative_error": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "gap_clamp": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        }
+      }
+    }
+  },
+  "2022_06": {
+    "point": [
+      1.0062270755510219,
+      1.0128096171395762,
+      1.0065418052728803
+    ],
+    "lower": [
+      0.9646351400060658,
+      0.9715655915158714,
+      0.9624674101896169
+    ],
+    "upper": [
+      1.0465125683928584,
+      1.0621404560103136,
+      1.0564537683081439
+    ],
+    "point_contributors": [
+      [
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true
+      ]
+    ],
+    "composition_changed_draws": [
+      0,
+      0,
+      0
+    ],
+    "valid_draws": [
+      999,
+      999,
+      999
+    ],
+    "insufficient_signal_draws_any_group": 0,
+    "unsuccessful_group_fits": 0,
+    "diagnostics": {
+      "1/0": {
+        "insufficient_signal": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "residual_screen": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        },
+        "residual_screen_unavailable": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "theta_upper_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "baseline_rate_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "weak_identification": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "insufficient_deaths": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "failed_fit": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "legacy_relative_error": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "gap_clamp": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        }
+      },
+      "2/0": {
+        "insufficient_signal": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "residual_screen": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        },
+        "residual_screen_unavailable": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "theta_upper_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "baseline_rate_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "weak_identification": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "insufficient_deaths": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "failed_fit": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "legacy_relative_error": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "gap_clamp": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        }
+      },
+      "2/1": {
+        "insufficient_signal": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "residual_screen": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        },
+        "residual_screen_unavailable": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "theta_upper_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "baseline_rate_bound": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "weak_identification": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "insufficient_deaths": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "failed_fit": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "legacy_relative_error": {
+          "point_flag": false,
+          "bootstrap_draws": 0
+        },
+        "gap_clamp": {
+          "point_flag": true,
+          "bootstrap_draws": 999
+        }
+      }
+    }
+  }
+}

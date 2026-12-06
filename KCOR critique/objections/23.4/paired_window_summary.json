@@ -1,0 +1,99 @@
+{
+  "candidate": "m188",
+  "enrollment": "2021-W24",
+  "endpoint": "2024-W16",
+  "draws": 999,
+  "seed": 20261126,
+  "omitted": [
+    "2023-W19",
+    "2023-W40"
+  ],
+  "difference": "omitted minus full",
+  "max_absolute_difference_from_archived_full_draws": 2.220446049250313e-16,
+  "results": {
+    "full": {
+      "point": 1.1355510686037023,
+      "percentiles_2.5_50_97.5": [
+        1.0860223142738186,
+        1.1394732239456147,
+        1.1887249176176067
+      ]
+    },
+    "omitted": {
+      "point": 1.1223820474742499,
+      "percentiles_2.5_50_97.5": [
+        1.0691491854798187,
+        1.1259026026281997,
+        1.181072423608621
+      ]
+    },
+    "difference": {
+      "point": -0.013169021129452396,
+      "percentiles_2.5_50_97.5": [
+        -0.035665835020110906,
+        -0.012981365678593315,
+        0.009335352888825381
+      ]
+    }
+  },
+  "point_diagnostics": {
+    "full_theta0": 31.06453728637775,
+    "full_status0": "ok",
+    "full_residual_flag0": true,
+    "full_upper_bound0": false,
+    "full_fit_weeks0": 41,
+    "full_theta2": 1.5033696043898072e-22,
+    "full_status2": "ok",
+    "full_residual_flag2": true,
+    "full_upper_bound2": false,
+    "full_fit_weeks2": 41,
+    "full": 1.1355510686037023,
+    "omitted_theta0": 32.15859349168112,
+    "omitted_status0": "ok",
+    "omitted_residual_flag0": false,
+    "omitted_upper_bound0": false,
+    "omitted_fit_weeks0": 19,
+    "omitted_theta2": 1.4236666629913527e-18,
+    "omitted_status2": "ok",
+    "omitted_residual_flag2": true,
+    "omitted_upper_bound2": false,
+    "omitted_fit_weeks2": 19,
+    "omitted": 1.1223820474742499,
+    "difference": -0.013169021129452396
+  },
+  "diagnostics": {
+    "full": {
+      "0": {
+        "status_counts": {
+          "ok": 999
+        },
+        "residual_flagged": 940,
+        "upper_bound": 0
+      },
+      "2": {
+        "status_counts": {
+          "ok": 999
+        },
+        "residual_flagged": 987,
+        "upper_bound": 0
+      }
+    },
+    "omitted": {
+      "0": {
+        "status_counts": {
+          "ok": 999
+        },
+        "residual_flagged": 628,
+        "upper_bound": 0
+      },
+      "2": {
+        "status_counts": {
+          "ok": 999
+        },
+        "residual_flagged": 986,
+        "upper_bound": 0
+      }
+    }
+  },
+  "workbook_sha256": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317"
+}

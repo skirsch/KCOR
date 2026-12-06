@@ -1,0 +1,12 @@
+{
+  "input": "../../../objections/1.3/multiwindow-coverage/coverage-draws.npz",
+  "scenario": "no_wave",
+  "stored_fitter": "fixed",
+  "datasets": 100,
+  "bootstrap_draws": 199,
+  "true_kcor": 1.0,
+  "exact_expected_count_kcor": 1.008376,
+  "raw_95pct_covered": 78,
+  "recentered_diagnostic_covered": 93,
+  "raw_intervals_above_truth": 22
+}

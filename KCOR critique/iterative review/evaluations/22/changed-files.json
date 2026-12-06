@@ -1,0 +1,138 @@
+[
+  {
+    "path": "analysis/table8/__pycache__/compare.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "analysis/table8/__pycache__/table8_bootstrap.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "code/KCOR.py",
+    "kind": "modified",
+    "old_sha256": "4947e02c76926c01a6954282e5581d2be95c325d44a156fbc44dba7c93776160",
+    "new_sha256": "0d6217a12000531f1ef45462d60fcd4f15c74d4972af303aa5d38b362fe32e64",
+    "old_size": 561089,
+    "new_size": 562600
+  },
+  {
+    "path": "code/__pycache__/KCOR.cpython-314.pyc",
+    "kind": "modified",
+    "old_sha256": "6983919fe86f36a0824569ac87623cea8f0efc3d1e08793aaccb8b0f76b02743",
+    "new_sha256": "966be2a07212c42f19c15867b706b17c1811cae99de6d8e22fe7e33cc7b7cfce",
+    "old_size": 521848,
+    "new_size": 524211
+  },
+  {
+    "path": "code/__pycache__/KCOR_CMR.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "code/__pycache__/bootstrap_reporting.cpython-314.pyc",
+    "kind": "modified",
+    "old_sha256": "5bbd5a135f05b0ed91d89c10a3da50bdf94da244499d157e06532e7b346c8c64",
+    "new_sha256": "9644f6c3bd4038f17d63c0173f83b94b1dbc5b7e24c0dca7700635d1090288e2",
+    "old_size": 40688,
+    "new_size": 40846
+  },
+  {
+    "path": "code/__pycache__/fixed_cohort_history.cpython-314.pyc",
+    "kind": "modified",
+    "old_sha256": "16160bd7af0231c0fc2fb33db6f73c8a7f8737740411b5032515179dfa323509",
+    "new_sha256": "0df3d32a3a33729e098ecb257f6b6f5c1a80d6653835d143e18099978700cd74",
+    "old_size": 24645,
+    "new_size": 24645
+  },
+  {
+    "path": "code/__pycache__/kcor_survivor.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "code/__pycache__/manufacturer_history.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "code/__pycache__/mfg_codes.cpython-314.pyc",
+    "kind": "modified",
+    "old_sha256": "4538438885aa5b3a47c0b3ea5d15c7200b6e2ef550aec52b8d749031dbef22e2",
+    "new_sha256": "446b5009a1241c6b916c6ff72f653e26cc77d8f98233ce6dad5bc0e13cd65c9d",
+    "old_size": 988,
+    "new_size": 988
+  },
+  {
+    "path": "code/__pycache__/pooling.cpython-314.pyc",
+    "kind": "modified",
+    "old_sha256": "83c1f83bf5be38384be74e0bc4c0ed184bb38d689a45ac3c6ae63d2440aaafb7",
+    "new_sha256": "7de54f89adc6c3cc70239ef864f73667ffa5f8e7170790334a748d30b82b4302",
+    "old_size": 1697,
+    "new_size": 1697
+  },
+  {
+    "path": "code/bootstrap_reporting.py",
+    "kind": "modified",
+    "old_sha256": "227d9cd46c4af88a4a64f8271f2ba9c933e52f10df3d6f9306ed55ad1aacd440",
+    "new_sha256": "2a721dc425553a11bbce00f933c83a0bff2082c34bced92ad5c828b1347aae71",
+    "old_size": 23324,
+    "new_size": 23421
+  },
+  {
+    "path": "documentation/preprint/paper.md",
+    "kind": "modified",
+    "old_sha256": "b2fe7b8ef453cb7ffdf4bf7bd42e1e34a00f9dd719ba914fe5c8b90dac05321d",
+    "new_sha256": "2b3e664536408fe58f426c923592db7531e5d18379e375cd7e0dfcc1f83bca37",
+    "old_size": 171434,
+    "new_size": 171435
+  },
+  {
+    "path": "documentation/preprint/paper.pdf",
+    "kind": "modified",
+    "old_sha256": "60fc8501ccd959ee8757ab7e77507e0a1203d663d64872e0afe0c166f086f4ec",
+    "new_sha256": "e1a23007e20f1377ef07b6e0f7fde02ccb654bf642e11f90c055df50a1ba20e1",
+    "old_size": 3800171,
+    "new_size": 3800097
+  },
+  {
+    "path": "documentation/preprint/paper.tex",
+    "kind": "modified",
+    "old_sha256": "d0d6cae4df46542f3322dbe6db38a514d228e99c5c2287dce240504dfac56c4a",
+    "new_sha256": "c8b214168efdff6371d53f8a8e5ef5d665fb15a0062ec2b32e2665d88c70a255",
+    "old_size": 293424,
+    "new_size": 293423
+  },
+  {
+    "path": "test/__pycache__/test_round10_batch.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "test/__pycache__/test_round16_mc_pooling.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "test/__pycache__/test_round17_mc_totals.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "test/__pycache__/test_round18_mc_sources.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "test/__pycache__/test_round19_mc_producer.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "test/__pycache__/test_round19_mc_reader.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "test/__pycache__/test_round7_workbook.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "test/__pycache__/test_source_component_history.cpython-314.pyc",
+    "kind": "removed"
+  },
+  {
+    "path": "test/test_round20_mc_diagnostics_calendar.py",
+    "kind": "added"
+  }
+]

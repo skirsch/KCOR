@@ -1,0 +1,684 @@
+{
+  "input": "data\\Czech\\KCOR_CMR.xlsx",
+  "sha256": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+  "sheet": "2021_24",
+  "endpoint": "2024-16",
+  "mode": "identified_only",
+  "skip_weeks": 2,
+  "age_reference_year": 2024,
+  "pooled_population": "known_birth_year",
+  "rows": [
+    {
+      "birth_band": -2,
+      "dose": 0,
+      "weeks": 149,
+      "raw_hazard_full": 0.0235582077084207,
+      "raw_hazard_after_skip": 0.023158021885805714,
+      "k": 0.00017558580709156678,
+      "theta": 31.383542352858232,
+      "theta_raw": 31.383542352858232,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.001612803253194569,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": 2.343002462248646e-05,
+          "max_abs_dev": 3.7519196130348146e-05,
+          "drift_per_year": -5.71584469134689e-05
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": -3.4323122158702333e-06,
+          "max_abs_dev": 6.7075768927741944e-06,
+          "drift_per_year": 1.32210076559126e-05
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": -3.080590171375196e-05,
+          "max_abs_dev": 5.5157938651123097e-05,
+          "drift_per_year": -6.698640211818784e-05
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 1.9481644358756733e-05,
+          "max_abs_dev": 2.57974030062134e-05,
+          "drift_per_year": 0.0002467792842256837
+        }
+      ]
+    },
+    {
+      "birth_band": -2,
+      "dose": 2,
+      "weeks": 149,
+      "raw_hazard_full": 0.07401056258700446,
+      "raw_hazard_after_skip": 0.0733042268130768,
+      "k": 0.00038878229931000246,
+      "theta": 1.5033696043898072e-22,
+      "theta_raw": 1.5033696043898072e-22,
+      "status": "OK",
+      "sampling_flag": true,
+      "sampling_min_tail": 0.00011017988091131131,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": -0.00011278870272023829,
+          "max_abs_dev": 0.00014140540511793295,
+          "drift_per_year": -0.0003214277991078355
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": 8.577550283201468e-05,
+          "max_abs_dev": 0.0001178739170049647,
+          "drift_per_year": 0.0013068374772328413
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": 1.0380557398982506e-05,
+          "max_abs_dev": 5.094295609432437e-05,
+          "drift_per_year": -3.154514246504672e-05
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": -1.8272833731074688e-05,
+          "max_abs_dev": 3.2047816034876716e-05,
+          "drift_per_year": -0.00029996239266788413
+        }
+      ]
+    },
+    {
+      "birth_band": 1925,
+      "dose": 0,
+      "weeks": 149,
+      "raw_hazard_full": 0.7845627991013999,
+      "raw_hazard_after_skip": 0.7741548472158284,
+      "k": 0.0045672002453724415,
+      "theta": 0.5075574286474158,
+      "theta_raw": 0.5075574286474158,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.016302774834118548,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": 1.179027207590789e-05,
+          "max_abs_dev": 0.0005237128679147704,
+          "drift_per_year": -0.0020582289194044285
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": 0.00034587952240243175,
+          "max_abs_dev": 0.0008246397299366062,
+          "drift_per_year": 0.009091833393095857
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": -0.0021398031604768896,
+          "max_abs_dev": 0.00433535511489036,
+          "drift_per_year": -0.00940572486624274
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 0.0006757878153511858,
+          "max_abs_dev": 0.0008289200795515775,
+          "drift_per_year": 0.0027085225367730406
+        }
+      ]
+    },
+    {
+      "birth_band": 1925,
+      "dose": 2,
+      "weeks": 149,
+      "raw_hazard_full": 0.5217774808379372,
+      "raw_hazard_after_skip": 0.5163524911327994,
+      "k": 0.002783314701518473,
+      "theta": 2.135935902458072e-20,
+      "theta_raw": 2.135935902458072e-20,
+      "status": "OK",
+      "sampling_flag": true,
+      "sampling_min_tail": 0.0007239495685629519,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": -0.0018939893075701035,
+          "max_abs_dev": 0.002960733742841202,
+          "drift_per_year": -0.01298282447009873
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": 0.0005318724887741268,
+          "max_abs_dev": 0.0006331351745108311,
+          "drift_per_year": 0.005358413178937145
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": 0.0006113320546966176,
+          "max_abs_dev": 0.0020142822930148685,
+          "drift_per_year": 0.00562288675559185
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": -9.958279636070749e-05,
+          "max_abs_dev": 0.00027660888752087127,
+          "drift_per_year": 0.007110199614411014
+        }
+      ]
+    },
+    {
+      "birth_band": 1935,
+      "dose": 0,
+      "weeks": 149,
+      "raw_hazard_full": 0.3117908003162541,
+      "raw_hazard_after_skip": 0.3068252970096434,
+      "k": 0.0020093838887275182,
+      "theta": 1.6982014729564545,
+      "theta_raw": 1.6982014729564545,
+      "status": "OK",
+      "sampling_flag": true,
+      "sampling_min_tail": 0.0009296088697226907,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": 0.0004243382711993542,
+          "max_abs_dev": 0.0008487760563032666,
+          "drift_per_year": -0.0022620698476852725
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": 5.1160359655546086e-05,
+          "max_abs_dev": 0.00019475563574287286,
+          "drift_per_year": 0.004147008186595171
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": -8.70860136082634e-05,
+          "max_abs_dev": 0.0008306803096920778,
+          "drift_per_year": -0.0014072596560124986
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 0.00014888432584605853,
+          "max_abs_dev": 0.00023450248559338726,
+          "drift_per_year": -0.0008945597333554645
+        }
+      ]
+    },
+    {
+      "birth_band": 1935,
+      "dose": 2,
+      "weeks": 149,
+      "raw_hazard_full": 0.16867029600568384,
+      "raw_hazard_after_skip": 0.1672473178581385,
+      "k": 0.0008899198009227177,
+      "theta": 1.3415909202428484e-16,
+      "theta_raw": 1.3415909202428484e-16,
+      "status": "OK",
+      "sampling_flag": true,
+      "sampling_min_tail": 1.5546742973426597e-05,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": -0.0006795558812111948,
+          "max_abs_dev": 0.001119365906697865,
+          "drift_per_year": -0.005039194724732693
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": 5.1734258475398775e-05,
+          "max_abs_dev": 6.695115604883845e-05,
+          "drift_per_year": -0.0006167089268967873
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": 0.00025267374147812025,
+          "max_abs_dev": 0.00040859989052850765,
+          "drift_per_year": 0.0005344467678257564
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 0.00031583428637381233,
+          "max_abs_dev": 0.0004926265731274356,
+          "drift_per_year": 0.006258057941161887
+        }
+      ]
+    },
+    {
+      "birth_band": 1945,
+      "dose": 0,
+      "weeks": 149,
+      "raw_hazard_full": 0.12511501085545226,
+      "raw_hazard_after_skip": 0.12304162867147497,
+      "k": 0.0008884502231743012,
+      "theta": 5.155211260387881,
+      "theta_raw": 5.155211260387881,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.06027948069139,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": 0.00014530837508341832,
+          "max_abs_dev": 0.00026352952892108854,
+          "drift_per_year": 0.00014763725304045835
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": -7.84556487773408e-05,
+          "max_abs_dev": 0.00011188572790639091,
+          "drift_per_year": -0.0002750796968891296
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": -0.00029563829442922815,
+          "max_abs_dev": 0.0006128906509562503,
+          "drift_per_year": -0.001155232016864308
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 0.00023940090104400473,
+          "max_abs_dev": 0.0003302733522890563,
+          "drift_per_year": 0.0041475055953026545
+        }
+      ]
+    },
+    {
+      "birth_band": 1945,
+      "dose": 2,
+      "weeks": 149,
+      "raw_hazard_full": 0.05810148607019635,
+      "raw_hazard_after_skip": 0.05766326173462671,
+      "k": 0.00031266493829089934,
+      "theta": 7.257520328033309e-29,
+      "theta_raw": 7.257520328033309e-29,
+      "status": "OK",
+      "sampling_flag": true,
+      "sampling_min_tail": 8.20417545247754e-06,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": -0.0003165812428296524,
+          "max_abs_dev": 0.00046296039863394367,
+          "drift_per_year": -0.0016862980746512502
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": 5.0164743435136236e-05,
+          "max_abs_dev": 7.829212634047128e-05,
+          "drift_per_year": 0.0009316226695761235
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": 0.0001229626291567245,
+          "max_abs_dev": 0.0002928648790243935,
+          "drift_per_year": 0.0006877351640021795
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 1.2367074153979207e-06,
+          "max_abs_dev": 3.862502576012627e-05,
+          "drift_per_year": -0.00033441794126934474
+        }
+      ]
+    },
+    {
+      "birth_band": 1955,
+      "dose": 0,
+      "weeks": 149,
+      "raw_hazard_full": 0.04618870082904494,
+      "raw_hazard_after_skip": 0.04546747482903106,
+      "k": 0.000319467586030633,
+      "theta": 11.472864562682068,
+      "theta_raw": 11.472864562682068,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.03602784063116558,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": 5.781888679229955e-05,
+          "max_abs_dev": 9.641082340093349e-05,
+          "drift_per_year": 0.00015600834334022196
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": -1.4045517120272349e-06,
+          "max_abs_dev": 4.2458027330237675e-05,
+          "drift_per_year": -0.0007132443398521083
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": -5.465427292328539e-05,
+          "max_abs_dev": 0.00017555693554793046,
+          "drift_per_year": 0.0002922768213398955
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 4.4183093413770744e-05,
+          "max_abs_dev": 6.588804680161917e-05,
+          "drift_per_year": 6.391557960859892e-05
+        }
+      ]
+    },
+    {
+      "birth_band": 1955,
+      "dose": 2,
+      "weeks": 149,
+      "raw_hazard_full": 0.0233374841783034,
+      "raw_hazard_after_skip": 0.023134401257636765,
+      "k": 0.00012186464669356957,
+      "theta": 8.993014319519535e-29,
+      "theta_raw": 8.993014319519535e-29,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.004472160971644349,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": -9.120933845596734e-05,
+          "max_abs_dev": 0.00013630609013135148,
+          "drift_per_year": -0.0004930081544909964
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": -9.741010415187654e-06,
+          "max_abs_dev": 2.8968864469078282e-05,
+          "drift_per_year": 0.00039044888772966105
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": 5.007553255211061e-05,
+          "max_abs_dev": 9.2150555427533e-05,
+          "drift_per_year": 0.00016331123782774038
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 5.256308460131249e-06,
+          "max_abs_dev": 2.9041802449724448e-05,
+          "drift_per_year": 0.0004522518742653935
+        }
+      ]
+    },
+    {
+      "birth_band": 1965,
+      "dose": 0,
+      "weeks": 149,
+      "raw_hazard_full": 0.015200036491717816,
+      "raw_hazard_after_skip": 0.014968218759240511,
+      "k": 0.0001024479796650604,
+      "theta": 26.823869490882554,
+      "theta_raw": 26.823869490882554,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.008227084637091545,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": 2.100925209308977e-05,
+          "max_abs_dev": 3.1472647270957806e-05,
+          "drift_per_year": 5.493811523242205e-05
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": -2.3375017337457786e-05,
+          "max_abs_dev": 4.3862647694110186e-05,
+          "drift_per_year": -0.0005974512218009237
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": -2.8172615830262277e-05,
+          "max_abs_dev": 7.3636535716379e-05,
+          "drift_per_year": -0.00012392720200218906
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 2.7121949068395338e-05,
+          "max_abs_dev": 4.379778341376234e-05,
+          "drift_per_year": 0.0006596581421742676
+        }
+      ]
+    },
+    {
+      "birth_band": 1965,
+      "dose": 2,
+      "weeks": 149,
+      "raw_hazard_full": 0.009630531916417917,
+      "raw_hazard_after_skip": 0.009581854719241318,
+      "k": 5.372259211029079e-05,
+      "theta": 5.127595883936577e-30,
+      "theta_raw": 5.127595883936577e-30,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.06710819091943229,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": -4.0651059778949505e-05,
+          "max_abs_dev": 7.908914330381019e-05,
+          "drift_per_year": -0.0003512839627872683
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": -2.7208087436216166e-05,
+          "max_abs_dev": 5.2509474735607686e-05,
+          "drift_per_year": -0.000773913915231624
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": 2.0601306001080243e-05,
+          "max_abs_dev": 4.465703486327419e-05,
+          "drift_per_year": 2.0831737332956404e-05
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 5.27753480050486e-05,
+          "max_abs_dev": 7.244187025133483e-05,
+          "drift_per_year": 0.0007857764407316472
+        }
+      ]
+    },
+    {
+      "birth_band": 1975,
+      "dose": 0,
+      "weeks": 149,
+      "raw_hazard_full": 0.0053206512114041555,
+      "raw_hazard_after_skip": 0.005259445285349154,
+      "k": 3.679484934196261e-05,
+      "theta": 63.87339549154799,
+      "theta_raw": 63.87339549154799,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.008799374534598834,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": 4.915884908863967e-06,
+          "max_abs_dev": 1.6791407096706384e-05,
+          "drift_per_year": 8.921797905135482e-05
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": -1.9485163224316157e-05,
+          "max_abs_dev": 2.2632681909658483e-05,
+          "drift_per_year": -8.379178983802289e-05
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": 1.3420318194874024e-06,
+          "max_abs_dev": 2.4874618327170857e-05,
+          "drift_per_year": 9.547515591068076e-05
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": -2.269578446720124e-06,
+          "max_abs_dev": 4.31547686858275e-06,
+          "drift_per_year": -8.384528563045643e-05
+        }
+      ]
+    },
+    {
+      "birth_band": 1975,
+      "dose": 2,
+      "weeks": 149,
+      "raw_hazard_full": 0.004146343786830953,
+      "raw_hazard_after_skip": 0.004116745640856656,
+      "k": 2.7111212264650035e-05,
+      "theta": 71.83020979021336,
+      "theta_raw": 71.83020979021336,
+      "status": "OK",
+      "sampling_flag": false,
+      "sampling_min_tail": 0.08071109313369727,
+      "sampling_n": 41,
+      "shape_windows": [
+        {
+          "start_week": 2.0,
+          "end_week": 12.0,
+          "n_bins": 11,
+          "mean_residual": -2.165754160026767e-05,
+          "max_abs_dev": 3.654051371514537e-05,
+          "drift_per_year": 9.505402841913836e-05
+        },
+        {
+          "start_week": 50.0,
+          "end_week": 53.0,
+          "n_bins": 4,
+          "mean_residual": -1.6726149211586943e-06,
+          "max_abs_dev": 2.6139500374222594e-05,
+          "drift_per_year": 0.0007132869050026775
+        },
+        {
+          "start_week": 99.0,
+          "end_week": 120.0,
+          "n_bins": 22,
+          "mean_residual": -1.5670711123435352e-05,
+          "max_abs_dev": 5.36868178925121e-05,
+          "drift_per_year": 7.591362471820252e-05
+        },
+        {
+          "start_week": 143.0,
+          "end_week": 146.0,
+          "n_bins": 4,
+          "mean_residual": 1.1519551515894307e-05,
+          "max_abs_dev": 1.621760677573233e-05,
+          "drift_per_year": 7.609059831270213e-05
+        }
+      ]
+    }
+  ]
+}

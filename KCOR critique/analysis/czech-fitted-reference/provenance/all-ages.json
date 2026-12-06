@@ -1,0 +1,13 @@
+{
+  "seed": 33080,
+  "draws": 999,
+  "endpoint_week_ending": "2023-01-01",
+  "population": "Archived all ages, doses 2 and 0",
+  "inputs": {
+    "data\\Czech\\KCOR_CMR.xlsx": "b736e53c4d84d709c68ff364f2a415483e3d26b35669debd8bdae3f82c7a6c9c",
+    "work\\czech-enrollment-shift-points\\KCOR_CMR.xlsx": "62f1db184c7606f21dd9a69665b824a0879dc593fe15ff78b325445d310783c8",
+    "work\\czech-enrollment-shift-points\\code\\KCOR.py": "0d6217a12000531f1ef45462d60fcd4f15c74d4972af303aa5d38b362fe32e64",
+    "work\\czech-enrollment-shift-points\\data\\Czech\\Czech.yaml": "91d47188f2dc0dadb2b1cfdf313953212684384121cfbf3b63e9acae18b2a797",
+    "work\\czech-enrollment-shift-points\\january_2023_fitted_reference_checks.csv": "1b84706f3c97eb38e6a1677d9ea1d8a51ebae84d17902b9a2e700d09f4e687c4"
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "cohort": "2021_24",
+  "enrollment": "2021-06-14",
+  "reporting_date": "2022-06-13",
+  "elapsed_weeks": 52,
+  "alphas": [
+    0.9,
+    0.95,
+    1.0,
+    1.05,
+    1.1,
+    1.15,
+    1.2,
+    1.25,
+    1.3,
+    1.35,
+    1.4
+  ],
+  "environment": {
+    "DATASET": "Czech",
+    "KCOR_NPH_MODE": "forced_alpha",
+    "KCOR_BOOTSTRAP_DRAWS": "0",
+    "SA_COHORTS": "2021_24",
+    "SA_DOSE_PAIRS": "2,0",
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "input": "data\\Czech\\KCOR_CMR.xlsx",
+  "input_sha256": "b736e53c4d84d709c68ff364f2a415483e3d26b35669debd8bdae3f82c7a6c9c",
+  "m185_run_identity": "work\\czech-before-after-m185\\checkpoints\\578ee9d78b16118bf8f9\\identity.json",
+  "code_sha256": {
+    "bootstrap_reporting.py": "a4c33d57cf360e5a0f993d628972b55dfd85ab45da8484d18a812b7c63cae14c",
+    "fixed_cohort_history.py": "5b45e3a16de91ae095c057dfa6c40028f860ed03b82015aa2b9743b1d00387da",
+    "generate_kcor_empirical_intuition_figure.py": "3299cd4cb19d79535c43cb540cf11f632f7be2d48921d9f7af3f3e10b86b878e",
+    "generate_kcor_v6_schematic.py": "17eabec534deb5a4cadef3359e632dd1f92252ed80782e2445324323248a5d72",
+    "generate_kcor_workflow_figure.py": "2c7b6c81bd22f79e5d5ba745c943101fc557ce65ca3f2308f1466136ade2956e",
+    "generate_pathological_neg_control_figs.py": "1e15d19b6afbad2f53bf9346a3b88202aef0439d1b500ded98ec8e38181a88a8",
+    "generate_sensitivity_figure.py": "7bbea65305b01ae3fc0b838c52744122525b691c50de1c69a9b71fb611397bf2",
+    "icd_analysis.py": "6e96520337023b2f83c4b1a920541064504e2b19d837d4fff07b4f22e4d0d91e",
+    "icd_population_shift.py": "ec294dcb72a1ae46eae4c961f83ec2d27aeb5e0ee345d7299631876c1a47eb9a",
+    "KCOR.py": "0d6217a12000531f1ef45462d60fcd4f15c74d4972af303aa5d38b362fe32e64",
+    "KCOR_CMR.py": "e697a3e0fcc070a3b13e03d2a8b1f0167132858412940fba6f7b666d28192c6c",
+    "kcor_mortality.py": "498685ab5e9c0069291daf034a45aa794080a3cdaebb90f5febc94ac1cc0514e",
+    "kcor_mortality_age_stratified.py": "3b6c23dffc73f8553d0e3ec6fee9c4b45857f00adafbb3ec2f94627bb22f23b7",
+    "kcor_mortality_config.py": "bec2d60b1644e7f416af09ba0e268d38e67df757faf4ae95109180148ba0d83a",
+    "kcor_mortality_plots.py": "11e8044c0460a9623a1ca58e5ef85be4394240fe6ea240397a5d889452102d85",
+    "kcor_mortality_sensitivity.py": "c8968aa3d28365ffef26b345333bc972589b92b19558b66fbf9f23a654f4ef45",
+    "kcor_mortality_stats.py": "4f17703bef9d1525bb8ccd4a9a3704e74ed9faf90d2fd7e11a85095523843efa",
+    "kcor_survivor.py": "1965c50d56a886928a009c76c4bc848ba39b0e07de2344e3f5b8016bda6de39b",
+    "KCOR_ts.py": "56f8de82a458571e81609cf795dffec835f92b8c6f0593d67c0c30f86adc8cad",
+    "KCOR_variable.py": "ae214537b885c096ce569c17af603fb6e6a073209e17f554b6204d94f0f8cb8d",
+    "KCORv5.4.py": "07c544cfa24b081d19e6fde40cebd9fd627daf352e72514a2884466a2b60ceeb",
+    "KCORv6.py": "59aa41a4435e781690397ed7de62bd5e017e3828bd891247ed6d722e8f48678b",
+    "krf_adapter.py": "4561b97081717ec20143763d04e52f2641beb3eeb4640405ef23a467ac98d790",
+    "manufacturer_history.py": "991079e54c642b7941ec6604a46024683c58fe2a4bf0e7a19857cdd814dc3026",
+    "mfg_codes.py": "4e33f6eadb15911475386dc8b452186c101bc1f7257c60eb199a32884bd62fef",
+    "pooling.py": "a02a989a99d2517151a8df3c56795a29172ab325a16e4625cbcfb8eebb436c64"
+  },
+  "alpha_1_reference": "work\\czech-before-after-m185\\revised.xlsx",
+  "reference_sha256": "a56373e04258b2b4c77d173b094c17a7068f3712cac21c7ca8b828226a13181e",
+  "reference_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'identified_only', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': None, 'alpha_source': None, 'apply_correction': False, 'skip_reason': 'missing_identified_alpha', 'forced_alpha': 1.18, 'identified_alpha': None, 'tolerance': 1e-12}",
+  "baseline_check": "same rounded value at six decimal places",
+  "settings_verified_against_w20_per_alpha": {
+    "VERSION": "v7.6",
+    "Method": "Joint all-window Gompertz/gamma frailty fit; optional wave correction; anchored cumulative hazard ratio",
+    "KCOR_NORMALIZATION_WEEKS": 4,
+    "KCOR_NORMALIZATION_WEEKS_EFFECTIVE": 5,
+    "DYNAMIC_HVE_SKIP_WEEKS": 2,
+    "SLOPE_ANCHOR_T": 0,
+    "YEAR_RANGE": "(1920, 2009)",
+    "AGE_RANGE": 10,
+    "OVERRIDE_DOSE_PAIRS": "[(2, 0)]",
+    "OVERRIDE_YOBS": "None",
+    "Gompertz fit": "{'gamma_per_year': 0.085, 'k_anchor_weeks': 4, 'gamma_per_week': 0.0016346153846153847, 'k_anchor_tolerance': 0.2, 'convergence_tol': 1e-08, 'max_iterations': 25}",
+    "Frailty fit bounds": "{'min_quiet_deaths': 30, 'theta0_max': 500.0, 'bad_fit_relrmse_threshold': 100000.0, 'action': 'set_zero'}",
+    "Quiet windows": "[{'start_iso': '2023-19', 'end_iso': '2023-40', 'start_int': 202319, 'end_int': 202340, 'label': '2023 post COVID'}, {'start_iso': '2022-22', 'end_iso': '2022-25', 'start_int': 202222, 'end_int': 202225, 'label': 'post booster'}, {'start_iso': '2021-26', 'end_iso': '2021-36', 'start_int': 202126, 'end_int': 202136, 'label': 'post primary'}, {'start_iso': '2024-11', 'end_iso': '2024-14', 'start_int': 202411, 'end_int': 202414, 'label': 'post 2024'}]",
+    "Risk history policy": "death_only",
+    "Bootstrap layout": "disjoint",
+    "Aggregate scope": "exhaustive",
+    "Bootstrap draws": "0",
+    "Bootstrap seed": "33080",
+    "Bootstrap workers": "5"
+  },
+  "groups": {
+    "-2": "All ages",
+    "-60": "Born 1960+",
+    "1920": "1920",
+    "1930": "1930",
+    "1940": "1940",
+    "1950": "1950",
+    "1960": "1960",
+    "1970": "1970",
+    "1980": "1980",
+    "1990": "1990",
+    "2000": "2000",
+    "0": "Weighted pool"
+  },
+  "python": "3.14.3",
+  "pandas": "3.0.2",
+  "openpyxl": "3.1.5",
+  "runs": {
+    "alpha_0.90": {
+      "workbook_sha256": "1cd63ba1d07237a371f98e7218d4ef160d5e8f009ae704796a95ff2e31153219",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 0.9, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 0.9, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "9a4c0cdc05729940ede266a179df7650d9a3475e4ce158356ef95762a61ad46f"
+    },
+    "alpha_0.95": {
+      "workbook_sha256": "cff811d297c4a6c1ac30a2e342b988779cd40d38dc429874e3d95009b61b0219",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 0.95, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 0.95, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "08a783c812a4dab2dc5219b07a86116e853352612035b27462c20a40e81fe19e"
+    },
+    "alpha_1.00": {
+      "workbook_sha256": "5544caf2709700a92348d5476dd253da70f3588a72d5b7b1725818329b1202c4",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.0, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.0, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "5e97ffb3822e9a202678498b1c511d2cbb23a84ff953dd736fdf42a60fff9603"
+    },
+    "alpha_1.05": {
+      "workbook_sha256": "89ce885adb9a94dccdc7453379a6af4f27a9b23ac061738eab1644fb121a74e2",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.05, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.05, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "60c0f4fb4517d10a79759e286cdf9091bee607895f2aa755fc81c109bbace4d3"
+    },
+    "alpha_1.10": {
+      "workbook_sha256": "152e4185b2bbe7c86bcb779ff39e57240824c2f5a72f5555bf2875f006bff294",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.1, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.1, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "b6714a6ff292447ac46f191ab11af125072a3037bd1e92fc45656a54133a159e"
+    },
+    "alpha_1.15": {
+      "workbook_sha256": "0c00797b6e21f75f0af94ed4af8f1b3a364ccc6a88ca4781524a5930e5bd2368",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.15, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.15, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "58d3e1393b3d6afb38a1b12ae733be894291be960da10e0d111efb25847555f2"
+    },
+    "alpha_1.20": {
+      "workbook_sha256": "8320eda29455836e57aa3fb6171261d6fb5954d7f1d1342850a8672bb328dc56",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.2, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.2, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "06019f14ec429a85501eba5aeafc4872366ab9402ef081bb15fc1e00f5e08123"
+    },
+    "alpha_1.25": {
+      "workbook_sha256": "7ce44ee03a3fa96871ac9bc1e4b0d39bd8bddef9f554b8b3d91f75d88f273dce",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.25, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.25, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "ffdfa84efe9949b8ac9befaeca06632f878c424524560271720d1e6b39e4201e"
+    },
+    "alpha_1.30": {
+      "workbook_sha256": "5a29c435d65c926b1da74e85b207f478467dabc469b0687eccf64a90f978cca3",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.3, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.3, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "3f0ba26b0141fcc0d9dedec933b64b746664d89c5882f4b7c3f2f1c93083cbd9"
+    },
+    "alpha_1.35": {
+      "workbook_sha256": "81bdd3739692ee1581da42d91b5b0a08f18398a7ce4a455486f758ca0ad18a91",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.35, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.35, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "d1242f9e608119f25f75e83a1fdcf0fffa20d700acc7e449e2c8c5238d78fd9d"
+    },
+    "alpha_1.40": {
+      "workbook_sha256": "2892e037920c1e6fce94b3ac5df80eaa4d7eb2b6662b4955b805d95b4855c05a",
+      "effective_nph": "{'start_dt': datetime.datetime(2021, 10, 11, 0, 0), 'end_dt': datetime.datetime(2022, 3, 21, 0, 0), 'mode': 'forced_alpha', 'neutralization': 'symmetric_all_cohorts', 'apply_alpha': 1.4, 'alpha_source': 'forced_alpha', 'apply_correction': True, 'skip_reason': None, 'forced_alpha': 1.4, 'identified_alpha': None, 'tolerance': 1e-12}",
+      "yaml_sha256": "c3d7b8c39f822712e99de389a1006ea9a130fb9ace0a4c8178ac25b96a942f3d"
+    }
+  },
+  "validation": {
+    "endpoint_records": 132,
+    "available": 132,
+    "unavailable": 0,
+    "alpha_1_reference_rows": 12,
+    "alpha_1_max_absolute_difference": 2.1867430199939975e-08,
+    "alpha_1_exact_matches": 1,
+    "alpha_1_matches_at_six_decimals": 12,
+    "endpoint_normalization_counts": {
+      "ok": 132
+    },
+    "endpoint_residual_screen_flagged": 55,
+    "endpoint_theta0_status_num_counts": {
+      "OK": 99,
+      "INSUFFICIENT_DEATHS": 22,
+      "not_applicable": 11
+    },
+    "endpoint_theta0_status_den_counts": {
+      "OK": 121,
+      "not_applicable": 11
+    }
+  }
+}

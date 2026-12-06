@@ -1,0 +1,25 @@
+{
+  "edition": "m206",
+  "code_sha256": {
+    "KCOR.py": "6d488bf202267504f57b4920377ffa0aea58eb7531fe9ffef1cf92d6ec2e4d7d",
+    "kcor_early_fit.py": "11cdd1d3119becf19dad54bc678e04d06ed164a88377899953d1a300ce2620af",
+    "bootstrap_reporting.py": "7562a8b6a63f1289642b6c98041c7d08b7b841a429c2ea8b785321d19f8e6e99"
+  },
+  "dossier_commit": "d78c612c91679d19aade1923558ba100aca1694d",
+  "settings_sha256": {
+    "KCOR_NULL_COVERAGE": "2ad35e0e7214826371c7147e73c1c8b2f4c05f04696d35103dd1863165f0d9cc",
+    "KCOR_SYNTH": "ca55091747c1c5cac176786e43f5ec903fd20e462c774d40b5c1690938db7512",
+    "KCOR_SYNTH_2W": "e90086ce438aa0221fd2e21b83878685c3dbf160cb11a80f2a7e7a0ebb487dd9",
+    "KCOR_OBS": "adc6c53077d8ef339834bf17baf9e902209fc5db2fafcf765f807bda2f61b5c1"
+  },
+  "bootstrap_seed": 33080,
+  "draws": 999,
+  "resampling": "fixed-size within each enrollment dose cohort",
+  "wave_adjustment": "off",
+  "risk_history": "death_only",
+  "stabilization_weeks": 2,
+  "fixture_generator_numpy": "2.5.5",
+  "analysis_numpy": "2.4.4",
+  "matched_null_aggregate_counts": 240,
+  "matched_observational_hashes": 38
+}

@@ -1,0 +1,93 @@
+{
+  "candidate": "m201",
+  "mode": "proportional frailty normalization",
+  "input_hashes": {
+    "data/Czech/KCOR_CMR.xlsx": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+    "data/Czech/Czech.yaml": "1cdf7b929ee46ffed0fc8e8abd5d90e50834d116cf38e35e1a0b37e21a8ed1b8",
+    "code/KCOR.py": "c500701fca614b382ec17afa50a780859aa2cb1b80a45d6c216e37b54f72251b"
+  },
+  "draws": 999,
+  "seed": 20261202,
+  "fits": [
+    {
+      "enrollment": "2022-47",
+      "dose_at_enrollment": 0,
+      "birth_years": [
+        1950,
+        1959
+      ],
+      "opening_population": 163973,
+      "quiet_weeks": 26,
+      "quiet_deaths": 1758,
+      "k": 0.0006245162450664151,
+      "theta": 23.244168070478796,
+      "k_interval": [
+        0.00056358111982037,
+        0.0006825587903823048
+      ],
+      "theta_interval": [
+        17.617071628217218,
+        28.397385376296977
+      ],
+      "annual_log_hazard_slope": 0.6340743625332932,
+      "annual_log_hazard_slope_interval": [
+        0.4181547848340425,
+        0.8475741549564323
+      ],
+      "annual_relative_hazard_change": 0.8852762512194645,
+      "annual_relative_hazard_change_interval": [
+        0.5191557984831026,
+        1.3339781097315404
+      ],
+      "fit_status": "ok",
+      "residual_flag": false,
+      "flagged_draws": 813,
+      "anchor_weeks": [
+        "2022-49",
+        "2022-50",
+        "2022-51",
+        "2022-52"
+      ]
+    },
+    {
+      "enrollment": "2021-24",
+      "dose_at_enrollment": 0,
+      "birth_years": [
+        1950,
+        1959
+      ],
+      "opening_population": 281183,
+      "quiet_weeks": 41,
+      "quiet_deaths": 5066,
+      "k": 0.0005872314658905458,
+      "theta": 8.600456819555408,
+      "k_interval": [
+        0.0005409462293077755,
+        0.0006308636947789895
+      ],
+      "theta_interval": [
+        7.037047543212497,
+        10.0017856148406
+      ],
+      "annual_log_hazard_slope": 0.1149492335966875,
+      "annual_log_hazard_slope_interval": [
+        0.08353339480289795,
+        0.14704209946356742
+      ],
+      "annual_relative_hazard_change": 0.12181648553817818,
+      "annual_relative_hazard_change_interval": [
+        0.0871215188955478,
+        0.15840273013684736
+      ],
+      "fit_status": "ok",
+      "residual_flag": false,
+      "flagged_draws": 531,
+      "anchor_weeks": [
+        "2021-26",
+        "2021-27",
+        "2021-28",
+        "2021-29"
+      ]
+    }
+  ]
+}

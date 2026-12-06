@@ -1,0 +1,12 @@
+scenario,causal_truth,reference_ratio,endpoint_ratio,anchored_target
+null_equal,null,1.0,1.0,1.0
+null_frailty,null,1.0,1.0,1.0
+null_static_selection,null (noncausal persistent group-health difference),0.65,0.6499999999999999,0.9999999999999998
+null_lognormal,null,1.0,1.0,1.0
+immediate_harm,causal harm HR 1.4 from enrollment,1.3999999999999997,1.4000000000000001,1.0000000000000002
+immediate_benefit,causal benefit HR 0.65 from enrollment,0.65,0.6499999999999999,0.9999999999999998
+delayed_harm,causal harm HR 1.4 after week 80,1.0,1.2963130869337471,1.2963130869337471
+delayed_benefit,causal benefit HR 0.65 after week 80,1.0,0.7407260489329716,0.7407260489329716
+hve_rebound,"null intervention effect, unrelated health-selection shift after week 80",0.5,0.8703913586671838,1.7407827173343675
+early_harm,causal harm HR 1.5 until week 30,1.5,1.044636851659643,0.6964245677730952
+early_benefit,causal benefit HR 0.55 until week 30,0.55,0.9598268335063215,1.7451396972842208

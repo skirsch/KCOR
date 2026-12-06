@@ -1,0 +1,23 @@
+{
+  "candidate": "m201",
+  "draws": 999,
+  "mode": "identified_only",
+  "nph_applied": false,
+  "worked_example_60_69": {
+    "reference": 0.2990303417089991,
+    "endpoint": 0.3754940589150612,
+    "anchored": 1.2557055473670717
+  },
+  "sha256": {
+    "code/KCOR.py": "c500701fca614b382ec17afa50a780859aa2cb1b80a45d6c216e37b54f72251b",
+    "code/kcor_survivor.py": "f512a674ed92346f6128c8fb3ebc89f5f06e0a48d9cda9dd9efcd9736894d8b1",
+    "code/bootstrap_reporting.py": "7562a8b6a63f1289642b6c98041c7d08b7b841a429c2ea8b785321d19f8e6e99",
+    "data/Czech/KCOR_CMR.xlsx": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+    "data/Czech/Czech.yaml": "1cdf7b929ee46ffed0fc8e8abd5d90e50834d116cf38e35e1a0b37e21a8ed1b8",
+    "analysis/table8/input.xlsx": "a18dbfad2cc8d4ad9fe325ac75a748be486c10a20548f8ae164292d3f925836f",
+    "analysis/solver_scaling/s6_replay.py": "bcb998eb9eb19e085a6d7c2ae336081f7e5f3904e625bf96194fd07c6cdacff7",
+    "analysis/s6-figures/replay.py": "36299296744d3b7a700ab3037a7df560451b5a1949a079457e8697d2a97d6512",
+    "analysis/age_shift/replay.py": "cbd4a963bfc1c5d8a2d00fdde5fa537f955da040b59d5f079d7d293d4a38725e",
+    "analysis/solver_scaling/gap_diagnostic_replay.py": "21c5f34c760a428ee348f931c7cbcfcda3c76e973fcd59b74c64db5ab1415609"
+  }
+}

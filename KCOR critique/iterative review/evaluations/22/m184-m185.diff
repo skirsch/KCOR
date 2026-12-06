@@ -1,0 +1,292 @@
+--- m184/code/KCOR.py
++++ m185/code/KCOR.py
+@@ -4349,6 +4349,21 @@
+             if col in raw:
+                 raw.loc[totals & raw[col].isna(), col] = inclusive
+         bad = invalid_components(raw, enrollment_date, raw.DateDied.max(), layout)
++        # DateDied is the validated weekly calendar. Compare the optional
++        # separately supplied ISO label before any aggregation: a conflicting
++        # label invalidates the source age/dose, even when its dates and
++        # counts form an otherwise complete history. Retain the rows to
++        # propagate the explicit unavailability to dependent comparisons.
++        canonical_iso = raw.DateDied.dt.strftime("%G-%V")
++        if "ISOweekDied" in raw:
++            supplied_iso = raw.ISOweekDied.astype("string").str.strip().str.extract(
++                r"^(\d{4})[-_](\d{1,2})$")
++            normalized_iso = supplied_iso[0] + "-" + supplied_iso[1].str.zfill(2)
++            discordant = ~normalized_iso.eq(canonical_iso).fillna(False)
++            for key, conflicting in raw.loc[discordant].groupby(["YearOfBirth", "Dose"], sort=False):
++                bad.setdefault(tuple(key), []).append((tuple(key),
++                    "discordant ISOweekDied and DateDied (%d rows)" % len(conflicting)))
++        raw["ISOweekDied"] = canonical_iso
+         bad_totals = {}
+         if layout == "disjoint":
+             bad_totals, _ = aggregate_reconciliation(raw, total_scope)
+@@ -4421,7 +4436,7 @@
+         status_by_date = g.set_index("DateDied")["normalization_status"]
+         for status, dates in status_by_date.groupby(status_by_date):
+             affected = (rows["Dose_num"] == dose) | (rows["Dose_den"] == dose)
+-            if status == "risk_set_exhausted" or (status not in ("missing_week_history", "invalid_risk_history", "invalid_aggregate_counts", "normalization_failed") and not (
++            if status == "risk_set_exhausted" or (status not in ("missing_week_history", "invalid_risk_history", "invalid_aggregate_counts", "invalid_iso_calendar", "normalization_failed") and not (
+                     g.loc[g.normalization_status.eq(status), "t"] <= KCOR_NORMALIZATION_WEEKS_EFFECTIVE).any()):
+                 affected &= pd.to_datetime(rows["Date"]).isin(dates.index)
+             if mc:
+@@ -4440,7 +4455,7 @@
+             # An unavailable presentation reference does not invalidate an
+             # otherwise supported earlier unanchored hazard ratio.
+             unanchored_affected = affected
+-            if status not in ("missing_week_history","invalid_risk_history","invalid_aggregate_counts","normalization_failed"):
++            if status not in ("missing_week_history","invalid_risk_history","invalid_aggregate_counts","invalid_iso_calendar","normalization_failed"):
+                 unanchored_affected = affected & pd.to_datetime(rows["Date"]).isin(dates.index)
+             rows.loc[unanchored_affected,"unanchored_normalization_status"] = status
+             rows.loc[unanchored_affected,"unanchored_abnormal_fit"] = True
+@@ -6631,28 +6646,17 @@
+             aggregate_mask = df["YearOfBirth"].isin(SPECIAL_AGGREGATE_YOBS) if MC_INCLUDE_AGGREGATES else pd.Series(False, index=df.index)
+             df = df[aggregate_mask | df["YearOfBirth"].isin(mc_yob_buckets)]
+             dual_print(f"[DEBUG] Monte Carlo mode: Filtered to YOB buckets {mc_yob_buckets} (aggregates={MC_INCLUDE_AGGREGATES}): {len(df)} rows")
+-        # In MC mode, group by ISOweekDied (not DateDied) to avoid duplicate rows per week
+-        # DateDied can vary within the same ISOweekDied, causing duplicates
+-        if MONTE_CARLO_MODE:
+-            # CRITICAL FIX: Include mc_id in groupby for Monte Carlo mode
+-            groupby_cols_agg = ["YearOfBirth", "Dose", "ISOweekDied"]
+-            if "mc_id" in df.columns:
+-                groupby_cols_agg = ["mc_id"] + groupby_cols_agg
+-            df = df.groupby(groupby_cols_agg).agg({
+-                "DateDied": "first",  # Take first DateDied for this ISOweekDied
+-                "Alive": "sum",
+-                "Dead": "sum"
+-            }).reset_index()
+-        else:
+-            # CRITICAL FIX: Include mc_id in groupby for Monte Carlo mode
+-            groupby_cols_agg2 = ["YearOfBirth", "Dose", "DateDied"]
+-            if MONTE_CARLO_MODE and "mc_id" in df.columns:
+-                groupby_cols_agg2 = ["mc_id"] + groupby_cols_agg2
+-            df = df.groupby(groupby_cols_agg2).agg({
+-                "ISOweekDied": "first",
+-                "Alive": "sum",
+-                "Dead": "sum"
+-            }).reset_index()
++        # Use the validated calendar for aggregation in both modes.
++        # MC labels have already been canonicalized and contradictions recorded
++        # before any source aggregation; do not merge distinct dates by label.
++        groupby_cols_agg2 = ["YearOfBirth", "Dose", "DateDied"]
++        if MONTE_CARLO_MODE and "mc_id" in df.columns:
++            groupby_cols_agg2 = ["mc_id"] + groupby_cols_agg2
++        df = df.groupby(groupby_cols_agg2).agg({
++            "ISOweekDied": "first",
++            "Alive": "sum",
++            "Dead": "sum"
++        }).reset_index()
+         # Suppress debug message in MC mode (always aggregated, not informative)
+         if not MONTE_CARLO_MODE:
+             dual_print(f"[DEBUG] Aggregated across sexes: {len(df)} rows")
+@@ -6702,6 +6706,7 @@
+                         if not _complete_week_history(g.sort_values("DateDied")["t"])}
+         # Translate invalid source cells into their fitted age group.
+         risk_accounting_bad = set()
++        iso_calendar_bad = set()
+         for key, reasons in source_bad.items():
+             age, dose = key[-2:]
+             if MONTE_CARLO_MODE and age not in SPECIAL_AGGREGATE_YOBS and not MC_YOB_START <= age <= MC_YOB_END:
+@@ -6714,6 +6719,8 @@
+                 bucket = (int(age) // int(AGE_RANGE)) * int(AGE_RANGE)
+             bucket_key = key[:-2] + (bucket, dose)
+             calendar_bad.add(bucket_key)
++            if MONTE_CARLO_MODE and any("discordant ISOweekDied and DateDied" in reason for _, reason in reasons):
++                iso_calendar_bad.add(bucket_key)
+             if any("death-only accounting" in reason or (MONTE_CARLO_MODE and reason in (
+                     "invalid component risk/death counts", "unexplained component risk-set increase")) for _, reason in reasons):
+                 risk_accounting_bad.add(bucket_key)
+@@ -6740,43 +6747,9 @@
+         # KCOR6 fits run in all modes (including Monte Carlo).
+         if kcor6_enabled_effective:
+             try:
+-                # In Monte Carlo mode, use ISOweekDied directly if available (more accurate than deriving from DateDied)
+-                if MONTE_CARLO_MODE and "ISOweekDied" in df.columns:
+-                    # Parse ISOweekDied format (e.g., "2021-24" or "2021_24")
+-                    def parse_iso_week(iso_str):
+-                        try:
+-                            if pd.isna(iso_str):
+-                                return np.nan
+-                            iso_str = str(iso_str).strip()
+-                            # Handle both "-" and "_" separators
+-                            parts = iso_str.replace('_', '-').split('-')
+-                            if len(parts) >= 2:
+-                                year = int(parts[0])
+-                                week = int(parts[1])
+-                                return iso_to_int(year, week)
+-                        except Exception as e:
+-                            if MONTE_CARLO_MODE:
+-                                dual_print(f"[DEBUG] Failed to parse ISO week '{iso_str}': {e}")
+-                            pass
+-                        return np.nan
+-                    iso_int_series = df["ISOweekDied"].apply(parse_iso_week).astype(float)
+-                    # Debug: show sample of parsed ISO weeks
+-                    if MONTE_CARLO_MODE:
+-                        sample_iso = df["ISOweekDied"].head(5).tolist()
+-                        sample_parsed = iso_int_series.head(5).tolist()
+-                        dual_print(f"[DEBUG] Sample ISOweekDied values: {sample_iso}")
+-                        dual_print(f"[DEBUG] Sample parsed ISO int values: {sample_parsed}")
+-                        dual_print(f"[DEBUG] Quiet window: {KCOR6_QUIET_START_ISO} ({iso_label_to_int(KCOR6_QUIET_START_ISO)}) to {KCOR6_QUIET_END_ISO} ({iso_label_to_int(KCOR6_QUIET_END_ISO)})")
+-                        valid_count = np.sum(np.isfinite(iso_int_series))
+-                        dual_print(f"[DEBUG] Valid ISO int values: {valid_count}/{len(iso_int_series)}")
+-                        if valid_count > 0:
+-                            iso_min = int(np.nanmin(iso_int_series))
+-                            iso_max = int(np.nanmax(iso_int_series))
+-                            dual_print(f"[DEBUG] ISO int range in data: {iso_min} to {iso_max}")
+-                else:
+-                    # Normal mode: derive from DateDied
+-                    iso_parts = df["DateDied"].dt.isocalendar()
+-                    iso_int_series = (iso_parts.year.astype(int) * 100 + iso_parts.week.astype(int))
++                # Both per-age fits and presentation use the same calendar.
++                iso_parts = df["DateDied"].dt.isocalendar()
++                iso_int_series = (iso_parts.year.astype(int) * 100 + iso_parts.week.astype(int))
+             except Exception as e:
+                 if MONTE_CARLO_MODE:
+                     dual_print(f"[DEBUG] Exception creating iso_int_series: {e}")
+@@ -8000,7 +7973,7 @@
+ 
+                     t_vals = g_sorted["t"].to_numpy(dtype=float)
+                     if key in calendar_bad or not _complete_week_history(t_vals):
+-                        norm_status[idx] = ("invalid_aggregate_counts" if key in aggregate_bad else "invalid_risk_history" if key in risk_accounting_bad else "missing_week_history")
++                        norm_status[idx] = ("invalid_iso_calendar" if key in iso_calendar_bad else "invalid_aggregate_counts" if key in aggregate_bad else "invalid_risk_history" if key in risk_accounting_bad else "missing_week_history")
+                         dual_print(f"[WARN] KCOR_{norm_status[idx[0]].upper()},EnrollmentDate={sh},yob={yob},dose={dose}")
+                         continue
+                     try:
+@@ -8313,7 +8286,7 @@
+                 how="left"
+             )
+         if "normalization_status" in out_sh and "KCOR_ns" in out_sh:
+-            out_sh.loc[out_sh.normalization_status.isin(["missing_week_history", "invalid_risk_history", "invalid_aggregate_counts", "risk_set_exhausted"]), "KCOR_ns"] = np.nan
++            out_sh.loc[out_sh.normalization_status.isin(["missing_week_history", "invalid_risk_history", "invalid_aggregate_counts", "invalid_iso_calendar", "risk_set_exhausted"]), "KCOR_ns"] = np.nan
+         out_sh["risk_history_policy"] = history_policy
+         out_sh["aggregate_scope"] = total_scope
+         if MONTE_CARLO_MODE and "mc_id" not in df and sh.isdigit():
+@@ -8335,6 +8308,10 @@
+                     out_sh[f"Dose_{side}_label"] = [
+                         _mc_dose_label(dose, metadata.get("MCDoseCap"))
+                         for dose, metadata in zip(out_sh[f"Dose_{side}"], draws)]
++        if MONTE_CARLO_MODE:
++            from bootstrap_reporting import annotate_residual_screen
++            annotate_residual_screen(out_sh, kcor6_params_map,
++                                     mc_batched="mc_id" in df.columns)
+         all_out.append(out_sh)
+         
+         # Collect per-pair deaths details for new output sheet
+@@ -9913,6 +9890,7 @@
+         plan_consistent = False
+     if 0 < len(draws) <= 3:
+         dual_print("Note: intervals from this small number of resamples are illustrative, not calibrated coverage.")
++    from bootstrap_reporting import flagged
+     df_mc = rows.rename(columns={"mc_id": "Iteration"}).copy()
+     df_mc["Date"] = pd.to_datetime(df_mc["Date"])
+     signature_cols = [c for c in (
+@@ -9955,9 +9933,16 @@
+                 dual_print(f"  Actual reporting date: {actual.date() if pd.notna(actual) else 'unavailable (no original week)'}")
+                 vals = {}
+                 reasons = {}
++                fit_flags = {}
++                residual_flags = {}
++                residual_unavailable = {}
+                 for draw in roster:
+                     iteration = group[group.Iteration.eq(draw)]
+                     at_date = iteration[iteration.Date.eq(actual)] if pd.notna(actual) else iteration.iloc[:0]
++                    if len(at_date) == 1:
++                        fit_flags[draw] = bool(flagged(at_date)[0])
++                        residual_flags[draw] = bool(at_date.iloc[0].get("residual_screen_flag", False))
++                        residual_unavailable[draw] = bool(at_date.iloc[0].get("residual_screen_unavailable", True))
+                     if draw not in observed:
+                         reason = "missing_input_iteration"
+                     elif iteration.empty:
+@@ -9980,12 +9965,33 @@
+                 dual_print(f"  {'Iteration':>12} {'KCOR':>12}  Status")
+                 for draw in roster:
+                     val = f"{vals[draw]:.4f}" if draw in vals else "unavailable"
+-                    dual_print(f"  {str(draw):>12} {val:>12}  {reasons.get(draw, 'ok')}")
++                    status = reasons.get(draw, "fit_flagged (audit-only)" if fit_flags.get(draw) else "ok")
++                    if draw in reasons and fit_flags.get(draw):
++                        status += "; fit_flagged"
++                    dual_print(f"  {str(draw):>12} {val:>12}  {status}")
+                 if 0 in vals:
+                     point = vals[0]
+-                    dual_print(f"  Point estimate (iteration 0): {point:.4f}")
++                    qualification = " (fit-flagged; audit-only)" if fit_flags.get(0) else ""
++                    dual_print(f"  Point estimate (iteration 0): {point:.4f}{qualification}")
+                 valid_draws = [vals[draw] for draw in draws if draw in vals]
+-                dual_print(f"  Bootstrap draws: {len(valid_draws)} valid / {len(draws)} required")
++                flagged_draws = [draw for draw in draws if draw in vals and fit_flags.get(draw)]
++                dual_print(f"  Bootstrap draws: {len(valid_draws)} valid / {len(draws)} required (numerically complete, including flagged fits)")
++                dual_print(f"  Numerically complete draws with fit flags: {len(flagged_draws)}; IDs {flagged_draws}")
++                endpoint_flags = [draw for draw in draws if fit_flags.get(draw)]
++                endpoint_missing = [draw for draw in draws if draw not in fit_flags]
++                point_fit = "unavailable" if 0 not in fit_flags else "flagged" if fit_flags[0] else "clear"
++                dual_print(f"  Original fit status: {point_fit}")
++                dual_print(f"  Endpoint draws with fit flags (including unavailable numbers): {len(endpoint_flags)}; IDs {endpoint_flags}")
++                dual_print(f"  Fit flags not assessed (no unique endpoint row): {len(endpoint_missing)}; IDs {endpoint_missing}")
++                residual_flagged = [draw for draw in draws if residual_flags.get(draw, False)]
++                residual_missing = [draw for draw in draws if residual_unavailable.get(draw, True)]
++                point_residual = ("not assessed" if 0 not in residual_flags else
++                    "flag" if residual_flags[0] else "unavailable" if residual_unavailable[0] else "clear")
++                dual_print(f"  Original residual screen: {point_residual}" +
++                           (" (also unavailable for some contributors)" if residual_flags.get(0) and residual_unavailable.get(0) else ""))
++                dual_print(f"  Residual-screen flagged draws: {len(residual_flagged)}; IDs {residual_flagged}")
++                dual_print(f"  Residual-screen unavailable draws: {len(residual_missing)}; IDs {residual_missing}")
++                dual_print("  Gap-assumption interval screen: not assessed in batched MC summary")
+                 for reason in sorted({reasons[d] for d in draws if d in reasons}):
+                     affected = [d for d in draws if reasons.get(d) == reason]
+                     dual_print(f"  Unavailable draws ({reason}): {len(affected)}; IDs {affected}")
+@@ -10003,8 +10009,9 @@
+                 dual_print(f"  25th %ile:   {kcor_series.quantile(.25):.4f}")
+                 dual_print(f"  75th %ile:   {kcor_series.quantile(.75):.4f}")
+                 dual_print(f"  97.5th %ile: {p97_5:.4f}")
+-                dual_print(f"  Percentile 95% CI: [{p2_5:.4f}, {p97_5:.4f}]")
+-                dual_print(f"  Basic bootstrap 95% CI: [{2*point-p97_5:.4f}, {2*point-p2_5:.4f}]")
++                qualification = " (fit flags; audit-only, not evidence of identification)" if fit_flags.get(0) or flagged_draws else ""
++                dual_print(f"  Percentile 95% CI: [{p2_5:.4f}, {p97_5:.4f}]{qualification}")
++                dual_print(f"  Basic bootstrap 95% CI: [{2*point-p97_5:.4f}, {2*point-p2_5:.4f}]{qualification}")
+                 dual_print(f"  Point percentile in bootstrap draws: {(kcor_series <= point).mean():.4f}")
+     dual_print("\n" + "="*80)
+ 
+--- m184/code/bootstrap_reporting.py
++++ m185/code/bootstrap_reporting.py
+@@ -160,7 +160,7 @@
+     except (ValueError,ArithmeticError) as e:
+         return None,f"{type(e).__name__}: {e}"
+ 
+-def annotate_residual_screen(frame, params):
++def annotate_residual_screen(frame, params, *, mc_batched=False):
+     """Separate exploratory lack-of-fit from numerical fit failure."""
+     states = {}
+     for key,p in params.items():
+@@ -172,7 +172,8 @@
+             label=getattr(row,"pool_contributors","")
+             ages=[int(a) for a in str(label).split(",") if a.lstrip("-").isdigit()]
+         else: ages=[int(row.YearOfBirth)]
+-        v=[states.get((row.EnrollmentDate,a,d),"unavailable") for a in ages for d in (row.Dose_num,row.Dose_den)]
++        prefix=(row.EnrollmentDate,row.mc_id) if mc_batched else (row.EnrollmentDate,)
++        v=[states.get(prefix+(a,d),"unavailable") for a in ages for d in (row.Dose_num,row.Dose_den)]
+         result.append(("flag" in v, not v or "unavailable" in v))
+     frame["residual_screen_flag"]=[x[0] for x in result]
+     frame["residual_screen_unavailable"]=[x[1] for x in result]
+--- m184/documentation/preprint/paper.md
++++ m185/documentation/preprint/paper.md
+@@ -393,7 +393,7 @@
+ $$
+ {#eq:normalized-cumhazard}
+ 
+-This inversion adjusts for the curvature attributed to the estimated depletion geometry under the working model and places cohorts on a common cumulative-hazard scale. The normalization maps each cohort into a depletion-neutralized baseline-hazard space in which the contribution of gamma frailty parameters $(\hat{\theta}_{0,d}, \hat{k}_d)$ to hazard curvature has been factored out. The inversion uses the full observed cumulative hazard trajectory built from $h_d^{\mathrm{eff}}(t)$ after the stabilization skip. When the optional NPH module is active, fitting and inversion use the specified survivor law (§2.5; §2.7.3), without modifying the raw observed hazards. This normalization defines a common comparison scale in cumulative-hazard space; it is not equivalent to Cox partial-likelihood baseline anchoring, but serves an analogous geometric role for cumulative contrasts.
++This inversion adjusts for the curvature attributed to the estimated depletion geometry under the working model and places cohorts on a common cumulative-hazard scale. The normalization maps each cohort into a depletion-neutralized baseline-hazard space in which the hazard curvature attributable to frailty depletion has been factored out, while the baseline hazard level is retained. The inversion uses the full observed cumulative hazard trajectory built from $h_d^{\mathrm{eff}}(t)$ after the stabilization skip. When the optional NPH module is active, fitting and inversion use the specified survivor law (§2.5; §2.7.3), without modifying the raw observed hazards. This normalization defines a common comparison scale in cumulative-hazard space; it is not equivalent to Cox partial-likelihood baseline anchoring, but serves an analogous geometric role for cumulative contrasts.
+ The core identities used in KCOR are given in Equations @eq:hazard-discrete, @eq:nls-objective, @eq:normalized-cumhazard, and @eq:kcor-estimand. Normalization defines a common comparison scale; the scientific estimand is then computed on that scale (Box 2).
+ 
+ #### 2.6.1 Computational considerations
+--- m184/documentation/preprint/paper.tex
++++ m185/documentation/preprint/paper.tex
+@@ -612,7 +612,7 @@
+ 
+ \begin{equation}\protect\phantomsection\label{eq:normalized-cumhazard}{\tilde H_{0,d}(t) = \frac{\exp\!\left(\hat{\theta}_{0,d}\,H_{\mathrm{obs},d}(t)\right)-1}{\hat{\theta}_{0,d}}.}\end{equation}
+ 
+-This inversion adjusts for the curvature attributed to the estimated depletion geometry under the working model and places cohorts on a common cumulative-hazard scale. The normalization maps each cohort into a depletion-neutralized baseline-hazard space in which the contribution of gamma frailty parameters \((\hat{\theta}_{0,d}, \hat{k}_d)\) to hazard curvature has been factored out. The inversion uses the full observed cumulative hazard trajectory built from \(h_d^{\mathrm{eff}}(t)\) after the stabilization skip. When the optional NPH module is active, fitting and inversion use the specified survivor law (§2.5; §2.7.3), without modifying the raw observed hazards. This normalization defines a common comparison scale in cumulative-hazard space; it is not equivalent to Cox partial-likelihood baseline anchoring, but serves an analogous geometric role for cumulative contrasts. The core identities used in KCOR are given in Equations (\ref{eq:hazard-discrete}), (\ref{eq:nls-objective}), (\ref{eq:normalized-cumhazard}), and (\ref{eq:kcor-estimand}). Normalization defines a common comparison scale; the scientific estimand is then computed on that scale (Box 2).
++This inversion adjusts for the curvature attributed to the estimated depletion geometry under the working model and places cohorts on a common cumulative-hazard scale. The normalization maps each cohort into a depletion-neutralized baseline-hazard space in which the hazard curvature attributable to frailty depletion has been factored out, while the baseline hazard level is retained. The inversion uses the full observed cumulative hazard trajectory built from \(h_d^{\mathrm{eff}}(t)\) after the stabilization skip. When the optional NPH module is active, fitting and inversion use the specified survivor law (§2.5; §2.7.3), without modifying the raw observed hazards. This normalization defines a common comparison scale in cumulative-hazard space; it is not equivalent to Cox partial-likelihood baseline anchoring, but serves an analogous geometric role for cumulative contrasts. The core identities used in KCOR are given in Equations (\ref{eq:hazard-discrete}), (\ref{eq:nls-objective}), (\ref{eq:normalized-cumhazard}), and (\ref{eq:kcor-estimand}). Normalization defines a common comparison scale; the scientific estimand is then computed on that scale (Box 2).
+ 
+ \paragraph{2.6.1 Computational considerations}\label{computational-considerations}
+ 

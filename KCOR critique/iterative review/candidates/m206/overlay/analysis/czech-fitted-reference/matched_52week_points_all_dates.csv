@@ -1,0 +1,298 @@
+EnrollmentDate,Date,YearOfBirth,Dose_num,Dose_den,KCOR_point,CI_low,CI_high,CI_source,point_residual_screen_flag,bootstrap_residual_flagged_draws,normalization_status,theta_status,population_label,weeks_from_W24,status,change_vs_W24
+2021_20,2022-05-16,-60,1,0,1.346845261842904,1.123240720905713,1.693105552735374,999-person bootstrap (existing run),not recorded in comparison.csv,940.0,not recorded in comparison.csv,not in comparison.csv,-60 (born 1960+),-4,available,0.2127547246555741
+2021_21,2022-05-23,-60,1,0,1.323086037511555,,,not calculated (per request),True,,ok,num=OK; den=OK,-60 (born 1960+),-3,available,0.18899550032422496
+2021_22,2022-05-30,-60,1,0,1.139379432987053,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),-2,available,0.005288895799723026
+2021_23,2022-06-06,-60,1,0,1.145945583363718,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),-1,available,0.011855046176387996
+2021_24,2022-06-13,-60,1,0,1.13409053718733,0.9624454932207352,1.346242778714592,999-person bootstrap (existing run),not recorded in comparison.csv,966.0,not recorded in comparison.csv,not in comparison.csv,-60 (born 1960+),0,available,0.0
+2021_25,2022-06-20,-60,1,0,1.117867286164638,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),1,available,-0.016223251022692065
+2021_26,2022-06-27,-60,1,0,1.009718563163429,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),2,available,-0.1243719740239011
+2021_27,2022-07-04,-60,1,0,0.9804477146820588,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),3,available,-0.15364282250527117
+2021_28,2022-07-11,-60,1,0,0.9039108484818086,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),4,available,-0.2301796887055214
+2021_20,2022-05-16,-2,1,0,1.209465303188097,1.127862966096062,1.297919230380455,999-person bootstrap (existing run),not recorded in comparison.csv,999.0,not recorded in comparison.csv,not in comparison.csv,All Ages,-4,available,0.21129095344345505
+2021_21,2022-05-23,-2,1,0,1.181777558512886,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-3,available,0.183603208768244
+2021_22,2022-05-30,-2,1,0,1.134522819418954,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-2,available,0.13634846967431202
+2021_23,2022-06-06,-2,1,0,1.040272872609316,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-1,available,0.04209852286467397
+2021_24,2022-06-13,-2,1,0,0.998174349744642,0.9229584264699072,1.080319571988104,999-person bootstrap (existing run),not recorded in comparison.csv,989.0,not recorded in comparison.csv,not in comparison.csv,All Ages,0,available,0.0
+2021_25,2022-06-20,-2,1,0,0.9446071464155574,,,not calculated (per request),False,,ok,num=OK; den=OK,All Ages,1,available,-0.0535672033290846
+2021_26,2022-06-27,-2,1,0,0.8870695232031354,,,not calculated (per request),False,,ok,num=OK; den=OK,All Ages,2,available,-0.11110482654150666
+2021_27,2022-07-04,-2,1,0,0.7955357574607556,,,not calculated (per request),False,,ok,num=OK; den=OK,All Ages,3,available,-0.20263859228388648
+2021_28,2022-07-11,-2,1,0,0.768273083748906,,,not calculated (per request),False,,ok,num=OK; den=OK,All Ages,4,available,-0.22990126599573601
+2021_20,2022-05-16,1920,1,0,0.7373777755857754,0.5710421332734541,1.032170034281554,999-person bootstrap (existing run),not recorded in comparison.csv,551.0,not recorded in comparison.csv,not in comparison.csv,1920,-4,available,-0.001426363778091022
+2021_21,2022-05-23,1920,1,0,0.7851301552225081,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-3,available,0.0463260158586416
+2021_22,2022-05-30,1920,1,0,0.6548384217950106,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-2,available,-0.08396571756885585
+2021_23,2022-06-06,1920,1,0,0.7218122138927979,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-1,available,-0.016991925471068536
+2021_24,2022-06-13,1920,1,0,0.7388041393638665,0.5470939080217998,1.082795094379261,999-person bootstrap (existing run),not recorded in comparison.csv,603.0,not recorded in comparison.csv,not in comparison.csv,1920,0,available,0.0
+2021_25,2022-06-20,1920,1,0,0.6996086096570107,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,1,available,-0.0391955297068558
+2021_26,2022-06-27,1920,1,0,0.7289004835943749,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,2,available,-0.009903655769491593
+2021_27,2022-07-04,1920,1,0,0.5843780590140162,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,3,available,-0.15442608034985028
+2021_28,2022-07-11,1920,1,0,0.5474602600636633,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,4,available,-0.19134387930020313
+2021_20,2022-05-16,1930,1,0,1.001938261702873,0.8465181456902287,1.217383065915795,999-person bootstrap (existing run),not recorded in comparison.csv,886.0,not recorded in comparison.csv,not in comparison.csv,1930,-4,available,0.11188801894029765
+2021_21,2022-05-23,1930,1,0,0.9144891453818342,,,not calculated (per request),False,,ok,num=OK; den=OK,1930,-3,available,0.024438902619258962
+2021_22,2022-05-30,1930,1,0,0.8981923030488044,,,not calculated (per request),False,,ok,num=OK; den=OK,1930,-2,available,0.008142060286229102
+2021_23,2022-06-06,1930,1,0,0.8523153459291922,,,not calculated (per request),False,,ok,num=OK; den=OK,1930,-1,available,-0.03773489683338305
+2021_24,2022-06-13,1930,1,0,0.8900502427625753,0.7404684661297554,1.087062271159009,999-person bootstrap (existing run),not recorded in comparison.csv,807.0,not recorded in comparison.csv,not in comparison.csv,1930,0,available,0.0
+2021_25,2022-06-20,1930,1,0,0.838103711950199,,,not calculated (per request),False,,ok,num=OK; den=OK,1930,1,available,-0.051946530812376324
+2021_26,2022-06-27,1930,1,0,0.8495824978381245,,,not calculated (per request),False,,ok,num=OK; den=OK,1930,2,available,-0.04046774492445082
+2021_27,2022-07-04,1930,1,0,0.7467635248707831,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,3,available,-0.14328671789179215
+2021_28,2022-07-11,1930,1,0,0.7150226654625775,,,not calculated (per request),False,,ok,num=OK; den=OK,1930,4,available,-0.17502757729999774
+2021_20,2022-05-16,1940,1,0,1.080426613497856,0.9561212285656026,1.234312710388524,999-person bootstrap (existing run),not recorded in comparison.csv,922.0,not recorded in comparison.csv,not in comparison.csv,1940,-4,available,0.19917837202126654
+2021_21,2022-05-23,1940,1,0,1.112841605077971,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,-3,available,0.2315933636013816
+2021_22,2022-05-30,1940,1,0,1.07304532594715,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,-2,available,0.19179708447056054
+2021_23,2022-06-06,1940,1,0,0.9390939058195329,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,-1,available,0.05784566434294347
+2021_24,2022-06-13,1940,1,0,0.8812482414765894,0.7644770206032723,1.027527295913856,999-person bootstrap (existing run),not recorded in comparison.csv,756.0,not recorded in comparison.csv,not in comparison.csv,1940,0,available,0.0
+2021_25,2022-06-20,1940,1,0,0.8503220640996024,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,1,available,-0.030926177376986996
+2021_26,2022-06-27,1940,1,0,0.7428911666396909,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,2,available,-0.13835707483689852
+2021_27,2022-07-04,1940,1,0,0.6374265456477761,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,3,available,-0.2438216958288133
+2021_28,2022-07-11,1940,1,0,0.6651668634694553,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,4,available,-0.21608137800713412
+2021_20,2022-05-16,1950,1,0,1.476323612597802,1.285565033837885,1.682015495334373,999-person bootstrap (existing run),not recorded in comparison.csv,999.0,not recorded in comparison.csv,not in comparison.csv,1950,-4,available,0.374290006987511
+2021_21,2022-05-23,1950,1,0,1.33832237765119,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,-3,available,0.23628877204089904
+2021_22,2022-05-30,1950,1,0,1.362827684149304,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,-2,available,0.26079407853901304
+2021_23,2022-06-06,1950,1,0,1.147398448385038,,,not calculated (per request),False,,ok,num=OK; den=OK,1950,-1,available,0.04536484277474684
+2021_24,2022-06-13,1950,1,0,1.102033605610291,0.952812465296308,1.277895642716368,999-person bootstrap (existing run),not recorded in comparison.csv,797.0,not recorded in comparison.csv,not in comparison.csv,1950,0,available,0.0
+2021_25,2022-06-20,1950,1,0,0.9984878941732347,,,not calculated (per request),False,,ok,num=OK; den=OK,1950,1,available,-0.10354571143705638
+2021_26,2022-06-27,1950,1,0,0.9415679497508262,,,not calculated (per request),False,,ok,num=OK; den=OK,1950,2,available,-0.16046565585946482
+2021_27,2022-07-04,1950,1,0,0.8686447617580996,,,not calculated (per request),False,,ok,num=OK; den=OK,1950,3,available,-0.2333888438521915
+2021_28,2022-07-11,1950,1,0,0.7884111845981342,,,not calculated (per request),False,,ok,num=OK; den=OK,1950,4,available,-0.31362242101215687
+2021_20,2022-05-16,1960,1,0,1.396158934331594,1.128907089228234,1.81799199120298,999-person bootstrap (existing run),not recorded in comparison.csv,886.0,not recorded in comparison.csv,not in comparison.csv,1960,-4,available,0.2990196458136971
+2021_21,2022-05-23,1960,1,0,1.324168398572142,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-3,available,0.22702911005424498
+2021_22,2022-05-30,1960,1,0,1.14178890891081,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-2,available,0.04464962039291298
+2021_23,2022-06-06,1960,1,0,1.133767874403584,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-1,available,0.03662858588568696
+2021_24,2022-06-13,1960,1,0,1.097139288517897,0.8952244370187792,1.369494302608764,999-person bootstrap (existing run),not recorded in comparison.csv,774.0,not recorded in comparison.csv,not in comparison.csv,1960,0,available,0.0
+2021_25,2022-06-20,1960,1,0,1.076335168737196,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,1,available,-0.020804119780700958
+2021_26,2022-06-27,1960,1,0,1.014716508540997,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,2,available,-0.08242277997689995
+2021_27,2022-07-04,1960,1,0,0.9571473844029789,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,3,available,-0.13999190411491813
+2021_28,2022-07-11,1960,1,0,0.854914328638331,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,4,available,-0.24222495987956605
+2021_20,2022-05-16,1970,1,0,1.201759869170228,0.8141065751026588,1.957487897358633,999-person bootstrap (existing run),not recorded in comparison.csv,737.0,not recorded in comparison.csv,not in comparison.csv,1970,-4,available,-0.016333394213517982
+2021_21,2022-05-23,1970,1,0,1.282144681837207,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-3,available,0.06405141845346107
+2021_22,2022-05-30,1970,1,0,1.196255470842854,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-2,available,-0.02183779254089191
+2021_23,2022-06-06,1970,1,0,1.255393961909617,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-1,available,0.037300698525871034
+2021_24,2022-06-13,1970,1,0,1.218093263383746,0.9048712231972332,1.738262685616523,999-person bootstrap (existing run),not recorded in comparison.csv,867.0,not recorded in comparison.csv,not in comparison.csv,1970,0,available,0.0
+2021_25,2022-06-20,1970,1,0,1.20440687838163,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,1,available,-0.013686385002116053
+2021_26,2022-06-27,1970,1,0,0.9980478773899888,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,2,available,-0.22004538599375723
+2021_27,2022-07-04,1970,1,0,1.011467610219493,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,3,available,-0.20662565316425296
+2021_28,2022-07-11,1970,1,0,0.9401049488230209,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,4,available,-0.27798831456072515
+2021_20,2022-05-16,1980,1,0,1.17621570027525,,,999-person bootstrap (existing run),not recorded in comparison.csv,601.0,not recorded in comparison.csv,not in comparison.csv,1980,-4,available,0.2556916107156506
+2021_21,2022-05-23,1980,1,0,1.136866783037262,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-3,available,0.21634269347766266
+2021_22,2022-05-30,1980,1,0,0.7824905314947859,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-2,available,-0.13803355806481354
+2021_23,2022-06-06,1980,1,0,0.7748997432146444,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-1,available,-0.14562434634495502
+2021_24,2022-06-13,1980,1,0,0.9205240895595994,0.5819315382625495,1.619980661297618,999-person bootstrap (existing run),not recorded in comparison.csv,442.0,not recorded in comparison.csv,not in comparison.csv,1980,0,available,0.0
+2021_25,2022-06-20,1980,1,0,1.195061421090292,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,1,available,0.2745373315306925
+2021_26,2022-06-27,1980,1,0,1.26652239168359,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,2,available,0.3459983021239905
+2021_27,2022-07-04,1980,1,0,0.9988787941925947,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,3,available,0.07835470463299532
+2021_28,2022-07-11,1980,1,0,1.04732393126585,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,4,available,0.12679984170625058
+2021_20,2022-05-16,1990,1,0,,,,999-person bootstrap (existing run),not recorded in comparison.csv,353.0,not recorded in comparison.csv,not in comparison.csv,1990,-4,point KCOR unavailable,
+2021_21,2022-05-23,1990,1,0,,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,1990,-3,point KCOR unavailable,
+2021_22,2022-05-30,1990,1,0,,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,1990,-2,point KCOR unavailable,
+2021_23,2022-06-06,1990,1,0,,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,1990,-1,point KCOR unavailable,
+2021_24,2022-06-13,1990,1,0,3.079932840514261,,,999-person bootstrap (existing run),not recorded in comparison.csv,581.0,not recorded in comparison.csv,not in comparison.csv,1990,0,available,0.0
+2021_25,2022-06-20,1990,1,0,1.295939285593143,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,1,available,-1.783993554921118
+2021_26,2022-06-27,1990,1,0,0.8258755981990104,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,2,available,-2.254057242315251
+2021_27,2022-07-04,1990,1,0,1.176198271740952,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,3,available,-1.9037345687733092
+2021_28,2022-07-11,1990,1,0,0.8851499330056422,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,4,available,-2.194782907508619
+2021_20,2022-05-16,2000,1,0,,,,999-person bootstrap (existing run),not recorded in comparison.csv,501.0,not recorded in comparison.csv,not in comparison.csv,2000,-4,point KCOR unavailable,
+2021_21,2022-05-23,2000,1,0,,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,-3,point KCOR unavailable,
+2021_22,2022-05-30,2000,1,0,0.6552412891293061,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,-2,available,0.07366453712565435
+2021_23,2022-06-06,2000,1,0,0.5173097296189335,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,-1,available,-0.06426702238471826
+2021_24,2022-06-13,2000,1,0,0.5815767520036518,,,999-person bootstrap (existing run),not recorded in comparison.csv,488.0,not recorded in comparison.csv,not in comparison.csv,2000,0,available,0.0
+2021_25,2022-06-20,2000,1,0,0.3255461668340782,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,1,available,-0.25603058516957355
+2021_26,2022-06-27,2000,1,0,0.4952708505354083,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,2,available,-0.08630590146824346
+2021_27,2022-07-04,2000,1,0,0.7628017655251229,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,3,available,0.18122501352147113
+2021_28,2022-07-11,2000,1,0,0.9013923082745716,,,not calculated (per request),False,,ok,num=OK; den=OK,2000,4,available,0.31981555627091984
+2021_20,2022-05-16,-60,2,0,1.225981640469132,0.9648412650271048,1.645788379230739,999-person bootstrap (existing run),not recorded in comparison.csv,647.0,not recorded in comparison.csv,not in comparison.csv,-60 (born 1960+),-4,available,0.11431054195318802
+2021_21,2022-05-23,-60,2,0,1.191311548841682,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),-3,available,0.07964045032573819
+2021_22,2022-05-30,-60,2,0,1.191001928790438,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),-2,available,0.07933083027449417
+2021_23,2022-06-06,-60,2,0,1.226181260845714,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),-1,available,0.11451016232977018
+2021_24,2022-06-13,-60,2,0,1.111671098515944,0.9333981531349048,1.3569941318706,999-person bootstrap (existing run),not recorded in comparison.csv,599.0,not recorded in comparison.csv,not in comparison.csv,-60 (born 1960+),0,available,0.0
+2021_25,2022-06-20,-60,2,0,1.111535917089298,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),1,available,-0.00013518142664592503
+2021_26,2022-06-27,-60,2,0,0.9779125900277884,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),2,available,-0.13375850848815551
+2021_27,2022-07-04,-60,2,0,1.030567413559387,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),3,available,-0.08110368495655695
+2021_28,2022-07-11,-60,2,0,1.152714788806684,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),4,available,0.041043690290740065
+2021_20,2022-05-16,-2,2,0,1.151964458854287,1.09879340628874,1.203998579523621,999-person bootstrap (existing run),not recorded in comparison.csv,999.0,not recorded in comparison.csv,not in comparison.csv,All Ages,-4,available,0.06256535951767606
+2021_21,2022-05-23,-2,2,0,1.125258870755322,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-3,available,0.035859771418710995
+2021_22,2022-05-30,-2,2,0,1.134664532255844,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-2,available,0.04526543291923302
+2021_23,2022-06-06,-2,2,0,1.09437205816946,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-1,available,0.004972958832849095
+2021_24,2022-06-13,-2,2,0,1.089399099336611,1.040216674314125,1.141435810879056,999-person bootstrap (existing run),not recorded in comparison.csv,996.0,not recorded in comparison.csv,not in comparison.csv,All Ages,0,available,0.0
+2021_25,2022-06-20,-2,2,0,1.052337226123595,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,1,available,-0.037061873213015906
+2021_26,2022-06-27,-2,2,0,1.022317355335632,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,2,available,-0.067081744000979
+2021_27,2022-07-04,-2,2,0,1.024390841771933,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,3,available,-0.06500825756467798
+2021_28,2022-07-11,-2,2,0,1.013189507506679,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,4,available,-0.07620959182993192
+2021_20,2022-05-16,1920,2,0,0.9751794976448416,0.8507050305510674,1.135132448326073,999-person bootstrap (existing run),not recorded in comparison.csv,856.0,not recorded in comparison.csv,not in comparison.csv,1920,-4,available,0.06810513803069917
+2021_21,2022-05-23,1920,2,0,0.9201461640684009,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-3,available,0.013071804454258484
+2021_22,2022-05-30,1920,2,0,0.8967973539288708,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-2,available,-0.010277005685271567
+2021_23,2022-06-06,1920,2,0,0.9045704868118868,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-1,available,-0.0025038728022556134
+2021_24,2022-06-13,1920,2,0,0.9070743596141424,0.7806379211116633,1.059997076953438,999-person bootstrap (existing run),not recorded in comparison.csv,851.0,not recorded in comparison.csv,not in comparison.csv,1920,0,available,0.0
+2021_25,2022-06-20,1920,2,0,0.9263715341934463,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,1,available,0.01929717457930391
+2021_26,2022-06-27,1920,2,0,0.9916580016011821,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,2,available,0.08458364198703971
+2021_27,2022-07-04,1920,2,0,0.9196758246893819,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,3,available,0.012601465075239515
+2021_28,2022-07-11,1920,2,0,0.9492514441372671,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,4,available,0.04217708452312474
+2021_20,2022-05-16,1930,2,0,1.031121930204917,0.9486008392537308,1.123896843171846,999-person bootstrap (existing run),not recorded in comparison.csv,996.0,not recorded in comparison.csv,not in comparison.csv,1930,-4,available,0.06062335290349308
+2021_21,2022-05-23,1930,2,0,1.010201149278827,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,-3,available,0.03970257197740301
+2021_22,2022-05-30,1930,2,0,1.022116725191505,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,-2,available,0.05161814789008112
+2021_23,2022-06-06,1930,2,0,0.9850043450555,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,-1,available,0.014505767754076082
+2021_24,2022-06-13,1930,2,0,0.970498577301424,0.8894006089562544,1.058158266664358,999-person bootstrap (existing run),not recorded in comparison.csv,997.0,not recorded in comparison.csv,not in comparison.csv,1930,0,available,0.0
+2021_25,2022-06-20,1930,2,0,0.943982356934516,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,1,available,-0.026516220366907928
+2021_26,2022-06-27,1930,2,0,0.9589960636666928,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,2,available,-0.011502513634731204
+2021_27,2022-07-04,1930,2,0,0.9611988647749186,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,3,available,-0.00929971252650541
+2021_28,2022-07-11,1930,2,0,0.9355163718988129,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,4,available,-0.0349822054026111
+2021_20,2022-05-16,1940,2,0,1.263931352642401,1.145018038606438,1.390798213314159,999-person bootstrap (existing run),not recorded in comparison.csv,999.0,not recorded in comparison.csv,not in comparison.csv,1940,-4,available,0.18310113991260102
+2021_21,2022-05-23,1940,2,0,1.227906809565241,,,not calculated (per request),True,,ok,num=OK; den=OK,1940,-3,available,0.14707659683544105
+2021_22,2022-05-30,1940,2,0,1.229165861979855,,,not calculated (per request),True,,ok,num=OK; den=OK,1940,-2,available,0.14833564925005494
+2021_23,2022-06-06,1940,2,0,1.099460745067494,,,not calculated (per request),True,,ok,num=OK; den=OK,1940,-1,available,0.018630532337694072
+2021_24,2022-06-13,1940,2,0,1.0808302127298,0.9870721964143252,1.181576441692625,999-person bootstrap (existing run),not recorded in comparison.csv,999.0,not recorded in comparison.csv,not in comparison.csv,1940,0,available,0.0
+2021_25,2022-06-20,1940,2,0,0.9908909866536929,,,not calculated (per request),True,,ok,num=OK; den=OK,1940,1,available,-0.08993922607610705
+2021_26,2022-06-27,1940,2,0,0.9271493081333185,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,2,available,-0.15368090459648143
+2021_27,2022-07-04,1940,2,0,0.9267994076381755,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,3,available,-0.15403080509162448
+2021_28,2022-07-11,1940,2,0,0.9219370424200034,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,4,available,-0.15889317030979655
+2021_20,2022-05-16,1950,2,0,1.084165660220514,0.9295452951038586,1.280301631558118,999-person bootstrap (existing run),not recorded in comparison.csv,987.0,not recorded in comparison.csv,not in comparison.csv,1950,-4,available,-0.22200783532273394
+2021_21,2022-05-23,1950,2,0,1.091129663806731,,,not calculated (per request),False,,ok,num=OK; den=OK,1950,-3,available,-0.2150438317365171
+2021_22,2022-05-30,1950,2,0,1.182315620178606,,,not calculated (per request),False,,ok,num=OK; den=OK,1950,-2,available,-0.12385787536464199
+2021_23,2022-06-06,1950,2,0,1.267947855437933,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,-1,available,-0.03822564010531493
+2021_24,2022-06-13,1950,2,0,1.306173495543248,1.135988239422328,1.49715171722402,999-person bootstrap (existing run),not recorded in comparison.csv,973.0,not recorded in comparison.csv,not in comparison.csv,1950,0,available,0.0
+2021_25,2022-06-20,1950,2,0,1.267393280299253,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,1,available,-0.03878021524399511
+2021_26,2022-06-27,1950,2,0,1.138300165857273,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,2,available,-0.16787332968597513
+2021_27,2022-07-04,1950,2,0,1.114758120179745,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,3,available,-0.19141537536350306
+2021_28,2022-07-11,1950,2,0,0.9915447314254344,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,4,available,-0.3146287641178136
+2021_20,2022-05-16,1960,2,0,1.243458885357937,0.917502316823719,1.812857350955809,999-person bootstrap (existing run),not recorded in comparison.csv,680.0,not recorded in comparison.csv,not in comparison.csv,1960,-4,available,0.19732058831925792
+2021_21,2022-05-23,1960,2,0,1.150608317704748,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-3,available,0.10447002066606892
+2021_22,2022-05-30,1960,2,0,1.05407061843436,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-2,available,0.007932321395681008
+2021_23,2022-06-06,1960,2,0,1.145048465095071,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-1,available,0.09891016805639197
+2021_24,2022-06-13,1960,2,0,1.046138297038679,0.8461865516530934,1.354942750139638,999-person bootstrap (existing run),not recorded in comparison.csv,519.0,not recorded in comparison.csv,not in comparison.csv,1960,0,available,0.0
+2021_25,2022-06-20,1960,2,0,1.081617289379599,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,1,available,0.03547899234092
+2021_26,2022-06-27,1960,2,0,1.009579172190928,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,2,available,-0.036559124847751034
+2021_27,2022-07-04,1960,2,0,1.050715771201866,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,3,available,0.00457747416318699
+2021_28,2022-07-11,1960,2,0,1.207280407646537,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,4,available,0.1611421106078581
+2021_20,2022-05-16,1970,2,0,1.031027033360307,0.6782982719836226,1.840057603988518,999-person bootstrap (existing run),not recorded in comparison.csv,493.0,not recorded in comparison.csv,not in comparison.csv,1970,-4,available,-0.07508213346275183
+2021_21,2022-05-23,1970,2,0,1.20743802410769,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-3,available,0.10132885728463115
+2021_22,2022-05-30,1970,2,0,1.501511961277489,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-2,available,0.39540279445443005
+2021_23,2022-06-06,1970,2,0,1.546294709747029,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-1,available,0.44018554292397005
+2021_24,2022-06-13,1970,2,0,1.106109166823059,0.8005246036844617,1.742808028028655,999-person bootstrap (existing run),not recorded in comparison.csv,535.0,not recorded in comparison.csv,not in comparison.csv,1970,0,available,0.0
+2021_25,2022-06-20,1970,2,0,1.081530403256891,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,1,available,-0.02457876356616784
+2021_26,2022-06-27,1970,2,0,0.8905390558814532,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,2,available,-0.21557011094160572
+2021_27,2022-07-04,1970,2,0,0.8646942339662219,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,3,available,-0.24141493285683702
+2021_28,2022-07-11,1970,2,0,1.002233202950913,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,4,available,-0.10387596387214604
+2021_20,2022-05-16,1980,2,0,2.639011169902574,,,999-person bootstrap (existing run),not recorded in comparison.csv,598.0,not recorded in comparison.csv,not in comparison.csv,1980,-4,available,1.3676719170695069
+2021_21,2022-05-23,1980,2,0,2.820405592624715,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-3,available,1.5490663397916482
+2021_22,2022-05-30,1980,2,0,3.067670904517772,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-2,available,1.796331651684705
+2021_23,2022-06-06,1980,2,0,0.9860683219535739,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-1,available,-0.28527093087949307
+2021_24,2022-06-13,1980,2,0,1.271339252833067,0.7190500700684198,3.654344213341484,999-person bootstrap (existing run),not recorded in comparison.csv,472.0,not recorded in comparison.csv,not in comparison.csv,1980,0,available,0.0
+2021_25,2022-06-20,1980,2,0,0.9408931597805399,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,1,available,-0.33044609305252703
+2021_26,2022-06-27,1980,2,0,0.7475999337884465,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,2,available,-0.5237393190446205
+2021_27,2022-07-04,1980,2,0,1.364579212860256,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,3,available,0.09323996002718915
+2021_28,2022-07-11,1980,2,0,1.597781333756118,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,4,available,0.32644208092305105
+2021_20,2022-05-16,1990,2,0,0.8447693719484678,,,999-person bootstrap (existing run),not recorded in comparison.csv,399.0,not recorded in comparison.csv,not in comparison.csv,1990,-4,available,-1.0805888311013714
+2021_21,2022-05-23,1990,2,0,0.7141660386224926,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,1990,-3,available,-1.2111921644273465
+2021_22,2022-05-30,1990,2,0,0.8084782972345325,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,1990,-2,available,-1.1168799058153067
+2021_23,2022-06-06,1990,2,0,1.119779431700176,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,1990,-1,available,-0.8055787713496632
+2021_24,2022-06-13,1990,2,0,1.925358203049839,,,999-person bootstrap (existing run),not recorded in comparison.csv,455.0,not recorded in comparison.csv,not in comparison.csv,1990,0,available,0.0
+2021_25,2022-06-20,1990,2,0,,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,1,point KCOR unavailable,
+2021_26,2022-06-27,1990,2,0,1.858407957854161,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,2,available,-0.06695024519567805
+2021_27,2022-07-04,1990,2,0,1.547205706544904,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,3,available,-0.378152496504935
+2021_28,2022-07-11,1990,2,0,1.372612742279167,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,4,available,-0.5527454607706721
+2021_20,2022-05-16,2000,2,0,,,,999-person bootstrap (existing run),not recorded in comparison.csv,501.0,not recorded in comparison.csv,not in comparison.csv,2000,-4,point KCOR unavailable,
+2021_21,2022-05-23,2000,2,0,0.5578064086760555,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,-3,available,-0.39453512733039975
+2021_22,2022-05-30,2000,2,0,0.7865280342072666,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,-2,available,-0.16581350179918863
+2021_23,2022-06-06,2000,2,0,0.9704945371073703,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,-1,available,0.01815300110091511
+2021_24,2022-06-13,2000,2,0,0.9523415360064552,,,999-person bootstrap (existing run),not recorded in comparison.csv,488.0,not recorded in comparison.csv,not in comparison.csv,2000,0,available,0.0
+2021_25,2022-06-20,2000,2,0,0.4628725683537576,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,1,available,-0.4894689676526976
+2021_26,2022-06-27,2000,2,0,0.8966815805630362,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,2,available,-0.05565995544341906
+2021_27,2022-07-04,2000,2,0,0.5652652804158214,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,3,available,-0.38707625559063386
+2021_28,2022-07-11,2000,2,0,0.2366805301464802,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,4,available,-0.715661005859975
+2021_20,2022-05-16,-60,2,1,0.9102616872198128,0.6747554402172126,1.264436380511009,999-person bootstrap (existing run),not recorded in comparison.csv,918.0,not recorded in comparison.csv,not in comparison.csv,-60 (born 1960+),-4,available,-0.06996966297997875
+2021_21,2022-05-23,-60,2,1,0.9004036888502633,,,not calculated (per request),True,,ok,num=OK; den=OK,-60 (born 1960+),-3,available,-0.07982766134952823
+2021_22,2022-05-30,-60,2,1,1.045307554541377,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),-2,available,0.06507620434158545
+2021_23,2022-06-06,-60,2,1,1.070017004862026,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),-1,available,0.08978565466223454
+2021_24,2022-06-13,-60,2,1,0.9802313501997916,0.7895166338051254,1.245524864531972,999-person bootstrap (existing run),not recorded in comparison.csv,958.0,not recorded in comparison.csv,not in comparison.csv,-60 (born 1960+),0,available,0.0
+2021_25,2022-06-20,-60,2,1,0.9943362068523691,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),1,available,0.014104856652577547
+2021_26,2022-06-27,-60,2,1,0.9685001600485657,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),2,available,-0.011731190151225923
+2021_27,2022-07-04,-60,2,1,1.0511191959824,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),3,available,0.07088784578260843
+2021_28,2022-07-11,-60,2,1,1.275252742837152,,,not calculated (per request),False,,ok,num=OK; den=OK,-60 (born 1960+),4,available,0.2950213926373605
+2021_20,2022-05-16,-2,2,1,0.9524576321600624,0.8847304401856625,1.025805133656738,999-person bootstrap (existing run),not recorded in comparison.csv,998.0,not recorded in comparison.csv,not in comparison.csv,All Ages,-4,available,-0.13893396652738854
+2021_21,2022-05-23,-2,2,1,0.952174851053454,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-3,available,-0.13921674763399694
+2021_22,2022-05-30,-2,2,1,1.000124909639951,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-2,available,-0.09126668904750002
+2021_23,2022-06-06,-2,2,1,1.052004802763381,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,-1,available,-0.039386795924069906
+2021_24,2022-06-13,-2,2,1,1.091391598687451,1.00453641722425,1.188686197610686,999-person bootstrap (existing run),not recorded in comparison.csv,996.0,not recorded in comparison.csv,not in comparison.csv,All Ages,0,available,0.0
+2021_25,2022-06-20,-2,2,1,1.114047495953037,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,1,available,0.022655897265586145
+2021_26,2022-06-27,-2,2,1,1.152465876230454,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,2,available,0.0610742775430031
+2021_27,2022-07-04,-2,2,1,1.287674164441901,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,3,available,0.19628256575445002
+2021_28,2022-07-11,-2,2,1,1.318788239414384,,,not calculated (per request),True,,ok,num=OK; den=OK,All Ages,4,available,0.227396640726933
+2021_20,2022-05-16,1920,2,1,1.322496459660932,0.964851850722054,1.714986605219233,999-person bootstrap (existing run),not recorded in comparison.csv,819.0,not recorded in comparison.csv,not in comparison.csv,1920,-4,available,0.0947362032076291
+2021_21,2022-05-23,1920,2,1,1.171966403210725,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-3,available,-0.05579385324257791
+2021_22,2022-05-30,1920,2,1,1.369494098209165,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-2,available,0.141733841755862
+2021_23,2022-06-06,1920,2,1,1.253193655360107,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,-1,available,0.025433398906804072
+2021_24,2022-06-13,1920,2,1,1.227760256453303,0.8539519312076929,1.691539069024398,999-person bootstrap (existing run),not recorded in comparison.csv,817.0,not recorded in comparison.csv,not in comparison.csv,1920,0,available,0.0
+2021_25,2022-06-20,1920,2,1,1.324128264584406,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,1,available,0.09636800813110291
+2021_26,2022-06-27,1920,2,1,1.360484762900815,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,2,available,0.132724506447512
+2021_27,2022-07-04,1920,2,1,1.573768574133485,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,3,available,0.34600831768018203
+2021_28,2022-07-11,1920,2,1,1.733918447389917,,,not calculated (per request),False,,ok,num=OK; den=OK,1920,4,available,0.506158190936614
+2021_20,2022-05-16,1930,2,1,1.02912721234185,0.8557156229777503,1.212356552377864,999-person bootstrap (existing run),not recorded in comparison.csv,997.0,not recorded in comparison.csv,not in comparison.csv,1930,-4,available,-0.0612590722449049
+2021_21,2022-05-23,1930,2,1,1.104661716741349,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,-3,available,0.014275432154594148
+2021_22,2022-05-30,1930,2,1,1.13797092417966,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,-2,available,0.047584639592905154
+2021_23,2022-06-06,1930,2,1,1.155680640692502,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,-1,available,0.06529435610574708
+2021_24,2022-06-13,1930,2,1,1.090386284586755,0.8919730401815323,1.302699513652996,999-person bootstrap (existing run),not recorded in comparison.csv,995.0,not recorded in comparison.csv,not in comparison.csv,1930,0,available,0.0
+2021_25,2022-06-20,1930,2,1,1.126331196813275,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,1,available,0.035944912226520076
+2021_26,2022-06-27,1930,2,1,1.128785098689045,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,2,available,0.03839881410229018
+2021_27,2022-07-04,1930,2,1,1.287152937660206,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,3,available,0.1967666530734511
+2021_28,2022-07-11,1930,2,1,1.308373030795589,,,not calculated (per request),True,,ok,num=OK; den=OK,1930,4,available,0.21798674620883407
+2021_20,2022-05-16,1940,2,1,1.169844704723121,1.021785675923361,1.326126026007787,999-person bootstrap (existing run),not recorded in comparison.csv,999.0,not recorded in comparison.csv,not in comparison.csv,1940,-4,available,-0.05663174295613693
+2021_21,2022-05-23,1940,2,1,1.103397647933201,,,not calculated (per request),True,,ok,num=OK; den=OK,1940,-3,available,-0.12307879974605695
+2021_22,2022-05-30,1940,2,1,1.145492955663268,,,not calculated (per request),True,,ok,num=OK; den=OK,1940,-2,available,-0.08098349201598998
+2021_23,2022-06-06,1940,2,1,1.170767628513158,,,not calculated (per request),True,,ok,num=OK; den=OK,1940,-1,available,-0.05570881916609993
+2021_24,2022-06-13,1940,2,1,1.226476447679258,1.053844199766314,1.412403686197673,999-person bootstrap (existing run),not recorded in comparison.csv,999.0,not recorded in comparison.csv,not in comparison.csv,1940,0,available,0.0
+2021_25,2022-06-20,1940,2,1,1.165312566248575,,,not calculated (per request),True,,ok,num=OK; den=OK,1940,1,available,-0.061163881430682965
+2021_26,2022-06-27,1940,2,1,1.248028445845008,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,2,available,0.02155199816574993
+2021_27,2022-07-04,1940,2,1,1.453970522511465,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,3,available,0.22749407483220696
+2021_28,2022-07-11,1940,2,1,1.386023707812587,,,not calculated (per request),False,,ok,num=OK; den=OK,1940,4,available,0.15954726013332898
+2021_20,2022-05-16,1950,2,1,0.7343685699863394,0.612300940109004,0.8929490513963992,999-person bootstrap (existing run),not recorded in comparison.csv,999.0,not recorded in comparison.csv,not in comparison.csv,1950,-4,available,-0.45087069031725857
+2021_21,2022-05-23,1950,2,1,0.8152965847598748,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,-3,available,-0.3699426755437232
+2021_22,2022-05-30,1950,2,1,0.8675459369734072,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,-2,available,-0.31769332333019074
+2021_23,2022-06-06,1950,2,1,1.105063247403348,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,-1,available,-0.08017601290025
+2021_24,2022-06-13,1950,2,1,1.185239260303598,0.9964870052405096,1.410135135806121,999-person bootstrap (existing run),not recorded in comparison.csv,983.0,not recorded in comparison.csv,not in comparison.csv,1950,0,available,0.0
+2021_25,2022-06-20,1950,2,1,1.269312615300836,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,1,available,0.08407335499723811
+2021_26,2022-06-27,1950,2,1,1.208941071282757,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,2,available,0.023701810979159132
+2021_27,2022-07-04,1950,2,1,1.283330274073745,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,3,available,0.09809101377014695
+2021_28,2022-07-11,1950,2,1,1.25764924546427,,,not calculated (per request),True,,ok,num=OK; den=OK,1950,4,available,0.0724099851606721
+2021_20,2022-05-16,1960,2,1,0.8906284626923495,0.6189024202293565,1.329905101663621,999-person bootstrap (existing run),not recorded in comparison.csv,776.0,not recorded in comparison.csv,not in comparison.csv,1960,-4,available,-0.06288610741468392
+2021_21,2022-05-23,1960,2,1,0.8689289964520032,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-3,available,-0.08458557365503028
+2021_22,2022-05-30,1960,2,1,0.9231746868515945,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-2,available,-0.030339883255438904
+2021_23,2022-06-06,1960,2,1,1.009949647495015,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,-1,available,0.05643507738798148
+2021_24,2022-06-13,1960,2,1,0.9535145701070334,0.7206086758597599,1.267984310066802,999-person bootstrap (existing run),not recorded in comparison.csv,764.0,not recorded in comparison.csv,not in comparison.csv,1960,0,available,0.0
+2021_25,2022-06-20,1960,2,1,1.004907505390352,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,1,available,0.051392935283318564
+2021_26,2022-06-27,1960,2,1,0.9949371708188173,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,2,available,0.04142260071178383
+2021_27,2022-07-04,1960,2,1,1.097757553667923,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,3,available,0.1442429835608895
+2021_28,2022-07-11,1960,2,1,1.412165368159684,,,not calculated (per request),False,,ok,num=OK; den=OK,1960,4,available,0.4586507980526505
+2021_20,2022-05-16,1970,2,1,0.8579309892184985,0.4665706687583724,1.720924506792251,999-person bootstrap (existing run),not recorded in comparison.csv,591.0,not recorded in comparison.csv,not in comparison.csv,1970,-4,available,-0.050135084269499086
+2021_21,2022-05-23,1970,2,1,0.9417330518249563,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-3,available,0.03366697833695864
+2021_22,2022-05-30,1970,2,1,1.255176672437333,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-2,available,0.3471105989493354
+2021_23,2022-06-06,1970,2,1,1.231720684234385,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,-1,available,0.32365461074638746
+2021_24,2022-06-13,1970,2,1,0.9080660734879976,0.5753234213636734,1.525682719100033,999-person bootstrap (existing run),not recorded in comparison.csv,782.0,not recorded in comparison.csv,not in comparison.csv,1970,0,available,0.0
+2021_25,2022-06-20,1970,2,1,0.8979776043044112,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,1,available,-0.010088469183586413
+2021_26,2022-06-27,1970,2,1,0.8922808975961317,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,2,available,-0.0157851758918659
+2021_27,2022-07-04,1970,2,1,0.854890680857867,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,3,available,-0.0531753926301306
+2021_28,2022-07-11,1970,2,1,1.066086508964425,,,not calculated (per request),False,,ok,num=OK; den=OK,1970,4,available,0.1580204354764273
+2021_20,2022-05-16,1980,2,1,2.243645590927761,,,999-person bootstrap (existing run),not recorded in comparison.csv,434.0,not recorded in comparison.csv,not in comparison.csv,1980,-4,available,0.8625418618104639
+2021_21,2022-05-23,1980,2,1,2.480858474103445,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-3,available,1.099754744986148
+2021_22,2022-05-30,1980,2,1,3.92039364189829,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-2,available,2.539289912780993
+2021_23,2022-06-06,1980,2,1,1.272510838451054,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,-1,available,-0.108592890666243
+2021_24,2022-06-13,1980,2,1,1.381103729117297,0.6686048842284009,3.879178719056939,999-person bootstrap (existing run),not recorded in comparison.csv,462.0,not recorded in comparison.csv,not in comparison.csv,1980,0,available,0.0
+2021_25,2022-06-20,1980,2,1,0.7873178258253317,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,1,available,-0.5937859032919652
+2021_26,2022-06-27,1980,2,1,0.5902777074431828,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,2,available,-0.7908260216741142
+2021_27,2022-07-04,1980,2,1,1.366110904339761,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,3,available,-0.01499282477753594
+2021_28,2022-07-11,1980,2,1,1.525584669706685,,,not calculated (per request),False,,ok,num=OK; den=OK,1980,4,available,0.1444809405893881
+2021_20,2022-05-16,1990,2,1,,,,999-person bootstrap (existing run),not recorded in comparison.csv,69.0,not recorded in comparison.csv,not in comparison.csv,1990,-4,point KCOR unavailable,
+2021_21,2022-05-23,1990,2,1,,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,1990,-3,point KCOR unavailable,
+2021_22,2022-05-30,1990,2,1,,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,1990,-2,point KCOR unavailable,
+2021_23,2022-06-06,1990,2,1,,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,1990,-1,point KCOR unavailable,
+2021_24,2022-06-13,1990,2,1,0.6251299306670461,,,999-person bootstrap (existing run),not recorded in comparison.csv,501.0,not recorded in comparison.csv,not in comparison.csv,1990,0,available,0.0
+2021_25,2022-06-20,1990,2,1,,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,1,point KCOR unavailable,
+2021_26,2022-06-27,1990,2,1,2.250227469980706,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,2,available,1.62509753931366
+2021_27,2022-07-04,1990,2,1,1.315429331701708,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,3,available,0.6902994010346619
+2021_28,2022-07-11,1990,2,1,1.550712134856387,,,not calculated (per request),False,,ok,num=OK; den=OK,1990,4,available,0.9255822041893409
+2021_20,2022-05-16,2000,2,1,,,,999-person bootstrap (existing run),not recorded in comparison.csv,0.0,not recorded in comparison.csv,not in comparison.csv,2000,-4,point KCOR unavailable,
+2021_21,2022-05-23,2000,2,1,,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,2000,-3,point KCOR unavailable,
+2021_22,2022-05-30,2000,2,1,1.200363968596082,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,2000,-2,available,-0.437152546163909
+2021_23,2022-06-06,2000,2,1,1.876041530906962,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,2000,-1,available,0.23852501614697097
+2021_24,2022-06-13,2000,2,1,1.637516514759991,,,999-person bootstrap (existing run),not recorded in comparison.csv,0.0,not recorded in comparison.csv,not in comparison.csv,2000,0,available,0.0
+2021_25,2022-06-20,2000,2,1,1.42183387645191,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,2000,1,available,-0.215682638308081
+2021_26,2022-06-27,2000,2,1,1.810487291133097,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,2000,2,available,0.17297077637310587
+2021_27,2022-07-04,2000,2,1,0.7410382434375794,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=INSUFFICIENT_DEATHS,2000,3,available,-0.8964782713224116
+2021_28,2022-07-11,2000,2,1,0.2625721652756608,,,not calculated (per request),False,,ok,num=INSUFFICIENT_DEATHS; den=OK,2000,4,available,-1.3749443494843303

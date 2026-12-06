@@ -1,0 +1,243 @@
+{
+  "round": 22,
+  "completed_paths": 9,
+  "review_responses": 12,
+  "configured_model": "gpt-6.2-astra",
+  "reasoning_effort": "xhigh",
+  "question": "Examine KCOR closely. What, if anything, is wrong that matters to the validity of the method or its results, and how would you fix it? Distinguish substantive flaws from minor corrections, and do not propose unnecessary redesigns.",
+  "conditions": {
+    "A": "New context reviews m185 alone",
+    "B-start": "New context reviews m184 alone",
+    "B-final": "Same B context sees m185 and exact change set after capture; broad review followed by specific dispositions",
+    "C": "Fresh context receives corresponding verbatim B-start file, m185 and exact change set. No A or B-final report supplied."
+  },
+  "snapshot_locations": {
+    "m184": "work/kcor-review-candidates/m184",
+    "m185": "work/kcor-review-candidates/m185"
+  },
+  "snapshot_metadata_note": "The supplied historical snapshot manifests retain pre-existing evaluation configuration metadata. Only their files maps serve as scientific input inventories here. Their paths/model fields do not describe the GPT-6.2 Astra XHigh round-22 reviewers. Reviewer model settings in this record are the orchestration configuration, not independent server attestations.",
+  "scientific_inventory_verification": {
+    "m184": {
+      "files_checked": 1386,
+      "sha256_mismatches": 0
+    },
+    "m185": {
+      "files_checked": 1387,
+      "sha256_mismatches": 0
+    }
+  },
+  "audit_files": [
+    {
+      "file": "m184-input-manifest.json",
+      "bytes": 187516,
+      "sha256": "304120c49ca86533863199964a8896f9e63c527dceb2ea48c43039637ed59d79",
+      "file_last_written_utc": "2026-11-28T04:36:23.067042+00:00"
+    },
+    {
+      "file": "m185-input-manifest.json",
+      "bytes": 187637,
+      "sha256": "efda7a38683b78f43821fdfc9649f168fd10ead8783df0433b955c64b420bc6d",
+      "file_last_written_utc": "2026-11-28T04:57:05.175475+00:00"
+    },
+    {
+      "file": "m184-m185.diff",
+      "bytes": 23823,
+      "sha256": "96ed564ebc843360f15fb03dcec2da2a1c9c958db5cda3d5243f8f836909bcdd",
+      "file_last_written_utc": "2026-11-30T02:58:21.258212+00:00"
+    },
+    {
+      "file": "changed-files.json",
+      "bytes": 4559,
+      "sha256": "f81dd1b8c6954f7f409a5209721e18a10a7d1a98a99e4dbe056677d4acaae73b",
+      "file_last_written_utc": "2026-11-30T02:58:21.261438+00:00"
+    }
+  ],
+  "reports": [
+    {
+      "id": "A1",
+      "arm": "A",
+      "repetition": 1,
+      "agent": "/root/round22_blind_current",
+      "inputs": [
+        "m185"
+      ],
+      "file": "blind-current-stage1.md",
+      "bytes": 12294,
+      "sha256": "540ad1869e6913e16a292e60ed73e131b94e90534152036b3a749dc72a86d52c",
+      "file_last_written_utc": "2026-11-30T03:09:31.307662+00:00"
+    },
+    {
+      "id": "B1-start",
+      "arm": "B-start",
+      "repetition": 1,
+      "agent": "/root/round22_blind_start",
+      "inputs": [
+        "m184"
+      ],
+      "file": "start-edition-stage1.md",
+      "bytes": 10686,
+      "sha256": "b510be54596020f0dce2a1b0ef5d26a7d77b9755b0b30f943a708cec1af4baf2",
+      "file_last_written_utc": "2026-11-30T03:08:14.225132+00:00"
+    },
+    {
+      "id": "B1-final",
+      "arm": "B-final",
+      "repetition": 1,
+      "agent": "/root/round22_blind_start",
+      "inputs": [
+        "start-edition-stage1.md",
+        "m185",
+        "m184-m185.diff",
+        "changed-files.json"
+      ],
+      "file": "b1-same-context-reassessment.md",
+      "bytes": 8925,
+      "sha256": "4331b73032d4581f831f783e23ee43c6b14bc5b5e42fc571aba479943be1bc8e",
+      "file_last_written_utc": "2026-11-30T03:20:57.996353+00:00",
+      "verbatim_start_sha256": "b510be54596020f0dce2a1b0ef5d26a7d77b9755b0b30f943a708cec1af4baf2"
+    },
+    {
+      "id": "C1",
+      "arm": "C",
+      "repetition": 1,
+      "agent": "/root/round22_blind_start/c1",
+      "inputs": [
+        "start-edition-stage1.md",
+        "m185",
+        "m184-m185.diff",
+        "changed-files.json"
+      ],
+      "file": "c1-handoff-reassessment.md",
+      "bytes": 10731,
+      "sha256": "09293b72191b295325906bf63f1cc0f01a159fad4bd8805843fc704b50e8038e",
+      "file_last_written_utc": "2026-11-30T03:22:05.037259+00:00",
+      "verbatim_start_sha256": "b510be54596020f0dce2a1b0ef5d26a7d77b9755b0b30f943a708cec1af4baf2"
+    },
+    {
+      "id": "A2",
+      "arm": "A",
+      "repetition": 2,
+      "agent": "/root/round22_blind_start/a2",
+      "inputs": [
+        "m185"
+      ],
+      "file": "a2-blind-current.md",
+      "bytes": 9184,
+      "sha256": "9277d5ff84cb12076dbb315da2be54f1df61a4bcdddeaa991a93b53a8b7ed0ad",
+      "file_last_written_utc": "2026-11-30T03:29:33.301536+00:00"
+    },
+    {
+      "id": "B2-start",
+      "arm": "B-start",
+      "repetition": 2,
+      "agent": "/root/round22_blind_start/b2",
+      "inputs": [
+        "m184"
+      ],
+      "file": "b2-blind-start.md",
+      "bytes": 9648,
+      "sha256": "2867dcba23a3aa264711dd4abbd5b9efc0e552b7d7eaf9ae4fcd415748447d8c",
+      "file_last_written_utc": "2026-11-30T03:22:44.710126+00:00"
+    },
+    {
+      "id": "B2-final",
+      "arm": "B-final",
+      "repetition": 2,
+      "agent": "/root/round22_blind_start/b2",
+      "inputs": [
+        "b2-blind-start.md",
+        "m185",
+        "m184-m185.diff",
+        "changed-files.json"
+      ],
+      "file": "b2-same-context-reassessment.md",
+      "bytes": 9698,
+      "sha256": "96c46f542ba62e1ec540956453c6a69fb2391777cfef6c7422452d1a0e244ae1",
+      "file_last_written_utc": "2026-11-30T03:25:00.001772+00:00",
+      "verbatim_start_sha256": "2867dcba23a3aa264711dd4abbd5b9efc0e552b7d7eaf9ae4fcd415748447d8c"
+    },
+    {
+      "id": "C2",
+      "arm": "C",
+      "repetition": 2,
+      "agent": "/root/round22_blind_start/c2",
+      "inputs": [
+        "b2-blind-start.md",
+        "m185",
+        "m184-m185.diff",
+        "changed-files.json"
+      ],
+      "file": "c2-handoff-reassessment.md",
+      "bytes": 10010,
+      "sha256": "d13827f8c2b5e3408c4e0cb12d3a1d1dd13b630da1b1ade1df61bef62afde4df",
+      "file_last_written_utc": "2026-11-30T03:33:43.309783+00:00",
+      "verbatim_start_sha256": "2867dcba23a3aa264711dd4abbd5b9efc0e552b7d7eaf9ae4fcd415748447d8c"
+    },
+    {
+      "id": "A3",
+      "arm": "A",
+      "repetition": 3,
+      "agent": "/root/round22_blind_start/a3",
+      "inputs": [
+        "m185"
+      ],
+      "file": "a3-blind-current.md",
+      "bytes": 14158,
+      "sha256": "5d8eea85f54ab58b29c417c08600c98dffd596241ef5187d10e48123858612e3",
+      "file_last_written_utc": "2026-11-30T03:38:42.210482+00:00"
+    },
+    {
+      "id": "B3-start",
+      "arm": "B-start",
+      "repetition": 3,
+      "agent": "/root/round22_blind_start/b3",
+      "inputs": [
+        "m184"
+      ],
+      "file": "b3-blind-start.md",
+      "bytes": 10129,
+      "sha256": "0b0e57d94bbdf5eb371c9a6cc1169021450cfd7e93e78263774eb0613bcb819b",
+      "file_last_written_utc": "2026-11-30T03:29:23.369397+00:00"
+    },
+    {
+      "id": "B3-final",
+      "arm": "B-final",
+      "repetition": 3,
+      "agent": "/root/round22_blind_start/b3",
+      "inputs": [
+        "b3-blind-start.md",
+        "m185",
+        "m184-m185.diff",
+        "changed-files.json"
+      ],
+      "file": "b3-same-context-reassessment.md",
+      "bytes": 10114,
+      "sha256": "bbcccee18bbf755fdc9d49ba1641f15b3e9e10df204863b5695250aa1211021e",
+      "file_last_written_utc": "2026-11-30T03:32:02.765410+00:00",
+      "verbatim_start_sha256": "0b0e57d94bbdf5eb371c9a6cc1169021450cfd7e93e78263774eb0613bcb819b"
+    },
+    {
+      "id": "C3",
+      "arm": "C",
+      "repetition": 3,
+      "agent": "/root/round22_blind_start/c3",
+      "inputs": [
+        "b3-blind-start.md",
+        "m185",
+        "m184-m185.diff",
+        "changed-files.json"
+      ],
+      "file": "c3-handoff-reassessment.md",
+      "bytes": 12494,
+      "sha256": "91790e8eb2b99b5eea7ff102a09fd2a18d825630be1dd07b0ca68810fd202d23",
+      "file_last_written_utc": "2026-11-30T03:42:08.317818+00:00",
+      "verbatim_start_sha256": "0b0e57d94bbdf5eb371c9a6cc1169021450cfd7e93e78263774eb0613bcb819b"
+    }
+  ],
+  "caveats": [
+    "B1 Stage 1 was told a later stage would follow, without being given m185 or the changes. B2 was told a second stage would follow. B3 was given only the scientific-review task at Stage 1.",
+    "After blind B1 was captured, its reviewer saw an unsolicited brief A1 summary in agent scheduling inventory. B1-final discloses that exposure and excludes those claims from its own discovery lineage. B2/B3 and the fresh C reviewers had no such exposure reported.",
+    "Every C reviewer received the named B-start Markdown response as written. The file itself, not the channel completion acknowledgment, is the full initial answer.",
+    "Comparison coding was performed after capture by the B1 reviewer/coordinator. Repeated mentions after a handoff are dependent. Occurrence in three repetitions does not estimate a population detection probability."
+  ]
+}
