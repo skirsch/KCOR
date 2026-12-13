@@ -1,0 +1,62 @@
+{
+  "candidate": "m213",
+  "workbook_sha256": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+  "draws": 999,
+  "control_seed": 20261130,
+  "exposed_seed": 20261131,
+  "endpoint": "2022-06-13",
+  "population": "1950-1959",
+  "enrollment": "2021-W24",
+  "anchor_weeks": 4,
+  "skip_weeks": 2,
+  "wave": "2021-W41 through 2022-W12",
+  "bootstrap_population": "2021-W24 enrollment, fixed within five-year birth band and dose; skip applied after resampling",
+  "enrollment_audit": [
+    {
+      "dose": 0,
+      "birth_band": 1950,
+      "enrollment": 128027,
+      "skip_deaths": 223,
+      "observed_post_skip": 127804,
+      "sampled_post_skip_min": 127753,
+      "sampled_post_skip_max": 127846,
+      "sampled_post_skip_sd": 15.103923505459294
+    },
+    {
+      "dose": 0,
+      "birth_band": 1955,
+      "enrollment": 153156,
+      "skip_deaths": 138,
+      "observed_post_skip": 153018,
+      "sampled_post_skip_min": 152983,
+      "sampled_post_skip_max": 153058,
+      "sampled_post_skip_sd": 11.964525955685422
+    },
+    {
+      "dose": 2,
+      "birth_band": 1950,
+      "enrollment": 291404,
+      "skip_deaths": 89,
+      "observed_post_skip": 291315,
+      "sampled_post_skip_min": 291287,
+      "sampled_post_skip_max": 291343,
+      "sampled_post_skip_sd": 9.301678915630617
+    },
+    {
+      "dose": 2,
+      "birth_band": 1955,
+      "enrollment": 202362,
+      "skip_deaths": 44,
+      "observed_post_skip": 202318,
+      "sampled_post_skip_min": 202289,
+      "sampled_post_skip_max": 202336,
+      "sampled_post_skip_sd": 6.748907033211861
+    }
+  ],
+  "code_sha256": {
+    "KCOR.py": "c9c2fb1d9ecfe86f9e09acdb1673e3c5ff6b0dbac8f27a9f5ab65bfc8f601a12",
+    "kcor_early_fit.py": "11cdd1d3119becf19dad54bc678e04d06ed164a88377899953d1a300ce2620af",
+    "kcor_survivor.py": "49350dad5e7a6f2b78bf3c909db3f6924bb1839fd00267ab85d7eb595227dabd"
+  },
+  "status_counts": "alpha  status0  status2\n1.00   ok       ok         999\n1.18   ok       ok         999"
+}

@@ -1,10 +1,10 @@
 # KCOR revision — findings for the lead author
 
-> **Current candidate.** m206 calibrates the opening rate for each trial variance through an exact four-week survival equation. The rest of the quiet weeks determine which variance fits best. See [m206 candidate](<iterative review/candidates/m206/README.md>) and [Review findings](<iterative review/candidates/m206/review-findings.md>). The comparison below preserves why earlier fitters were tried.
+> **Current candidate.** m235 retains the m206 calibration and adds validated inputs, safer publication and reproducible paper builds. See the [m235 follow-up](<iterative review/candidates/m235/README.md>). m206 calibrates the opening rate for each trial variance through an exact four-week survival equation. The rest of the quiet weeks determine which variance fits best. See [m206 candidate](<iterative review/candidates/m206/README.md>) and [Review findings](<iterative review/candidates/m206/review-findings.md>). The comparison below preserves why earlier fitters were tried.
 
 **2 December 2026 | Lead-author review**
 
-## Current m206 results
+## Reference results from m206
 
 | Check | Result |
 |---|---|
@@ -119,6 +119,6 @@ The candidate keeps the baseline tied to the opening four weeks. Exact opening-s
 
 The lead-author decisions are adoption of early-survival calibration, incorporation of the precision limits, and the scope of the optional wave and entry corrections. [Joel’s ten objections and matched replay](<Joel critique/README.md>)
 
-**Read next:** [Detailed scientific comparisons and evidence](PR-SCIENTIFIC-EVIDENCE.md) · [Clean manuscript](<iterative review/KCOR-clean.pdf>) · [Linked m201-to-m206 redline](<iterative review/KCOR-redline.pdf>) · [Objection-by-objection evidence](README.md).
+**Read next:** [Detailed scientific comparisons and evidence](PR-SCIENTIFIC-EVIDENCE.md) · [Clean manuscript](<iterative review/KCOR-clean.pdf>) · [Linked m234-to-m235 redline](<iterative review/candidates/m235/KCOR-redline.pdf>) and [m201-to-m206 redline](<iterative review/candidates/m206/KCOR-redline.pdf>) · [Objection-by-objection evidence](README.md).
 
 The two PDFs present the current implemented edition; experimental changes that await approval are described in the evidence rather than silently included in the paper.
