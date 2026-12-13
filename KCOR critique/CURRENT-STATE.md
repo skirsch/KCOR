@@ -9,3 +9,4 @@
 - [Coverage validation](<iterative review/candidates/m206/overlay/analysis/current_validation/README.md>). S8 covered the known null in 96 of 100 independent simulations. The smaller test covered it in 104 of 120 unanchored and 109 of 120 anchored.
 - [Joel’s ten objections and matched replay](<Joel critique/README.md>). On the 208 four-week null datasets accepted by v7.6, coverage increased from 27/208 to 203/208.
 
+[Verification of the final changes](<iterative review/candidates/m235/review-findings.md#verification>). 84 sensitivity-grid KCOR values changed by more than 10⁻¹² (maximum difference 3.28017e-09); 0 cells changed availability.

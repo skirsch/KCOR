@@ -15,3 +15,5 @@ The [N5 quiet-window scan](objections/2.5/verification.md) compares the correcte
 The [decision log](<iterative review/decisions.md>) also covers wording-only edits. Completed three-path LLM comparisons belong in the [evaluation archive](<iterative review/evaluations/README.md>).
 
 Iteration 3 starts with [3.1, the gap reset and matched Table 8 intervals](objections/3.1/verification.md). The [iteration 2 checkpoint](<iterative review/checkpoints/iteration-2/>) preserves the preceding edition.
+
+- 2026-12-13. [m235](<iterative review/candidates/m235/review-findings.md>) applies ten distinct fixes from rounds 76–79 and records the recurrences handled in m234.

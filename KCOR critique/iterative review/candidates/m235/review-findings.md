@@ -1,4 +1,4 @@
-﻿# KCOR m235 review findings
+# KCOR m235 review findings
 
 Sol High rounds 76–79 evaluated frozen m233. m234 implemented twelve fixes from rounds 70–75. m235 implements the ten remaining distinct fixes. The starting-rate calibration, four-week reporting anchor and full-refit person bootstrap remain the reference implementation.
 
@@ -18,3 +18,13 @@ Sol High rounds 76–79 evaluated frozen m233. m234 implemented twelve fixes fro
 For fresh native Czech conversion, set **KRF_OBSERVATION_SIDECAR** to the path of a YAML file containing **observationEndDate: YYYY-MM-DD** with the verified inclusive date through which death reporting is complete. This revision makes no inference about the Czech cutoff. The published replay uses the existing archived counts workbook.
 
 Rounds 77.3, 78.3 and 79.1 repeat findings handled in m234. Round 79.3 was dismissed. The count of ten excludes those four items.
+
+## Verification
+
+- All 35 selected regression tests passed. The broader run found five failures reproduced on m234 and three fixture assertions updated in the focused rerun.
+- Both converters reject a nonexistent enrollment week and accept 2020-W53. The synthetic native conversion without coverage metadata exits with an error. With the documented cutoff, it stops at the last complete week. The publication checks cover the named modes, collisions, blocked writes and required output status. [Verification readback](verification.json)
+- Dry runs confirmed provenance runs before all three documented PDF render targets and that all four Make wrappers forward Python overrides. [Build wiring](build-wiring.json)
+- Two recurring numerical cases passed on m235. The finite nonlinear-wave trajectory matched the independent reference to within 7 × 10⁻¹⁸, and the proportional fixture recovered frailty variance 450.00015 for 450. [Recurrence readback](recurrences.json)
+- The full sensitivity grid replay compared 1,323 cells with m234. 84 sensitivity-grid KCOR values changed by more than 10⁻¹² (maximum difference 3.28017e-09); 0 cells changed availability. Both grids had 15 of 27 comparisons straddling 1. [Comparison](sensitivity-comparison.json)
+- The clean paper and redline were regenerated. The redline links the paper changes to 77.1, 79.2 and 77.2.
+

@@ -1,0 +1,43 @@
+# Round 77 adjudication · frozen m233
+
+**Locked.** Both blind reports matched their recorded SHA-256 hashes. Three allegations were confirmed. Two are substantive and one is a minor manuscript correction. None recurs from an earlier edition. The bootstrap finding independently reproduces the same-edition result in 70.4, with batch priority left to the coordinating adjudicator. The assigned regression results are in the [closure audit](closure-audit.md). [Blind A](blind-a.md) · [Blind B](blind-b.md) · [Machine-readable index](adjudication-index.json)
+
+| ID | Report | Class and severity | Disposition |
+|---|---|---|---|
+| 77.1 | A, within-week exit timing | Substantive · moderate | Confirmed in the exit-capable workbook sensitivity mode. |
+| 77.2 | A, source of cumulative curvature | Minor · low | Confirmed wording error in the Results introduction. |
+| 77.3 | B, missing cause label | Substantive · moderate | Confirmed in the ordinary all-cause bootstrap. Same-edition overlap with [70.4](../70/adjudication.md#704-a-missing-ancillary-cause-count-disables-all-cause-intervals). |
+
+## 77.1 The exit-capable workbook assumes deaths precede nondeath exits
+
+Section 2.3 derives `−log(1 − Dead/Alive)` for the opening risk set under complete follow-up. Section 2.9.1 allows `KCOR_RISK_HISTORY_POLICY=allow_exits` and defines exits anywhere between successive weekly openings. The recurrence (e_t=N_t-d_t-N_{t+1}) identifies the number of exits. Both the point fit and its bootstrap use weekly opening counts. The ordinary workbook's transform applies as the death-hazard increment under a deaths-first ordering. The setting records the policy without specifying that ordering. [Manuscript §2.3](../../../../../work/kcor-review-inputs/new-series-m233/edition/documentation/preprint/paper.md#L228) · [Manuscript §2.9.1](../../../../../work/kcor-review-inputs/new-series-m233/edition/documentation/preprint/paper.md#L545) · [Point analysis](../../../../../work/kcor-review-inputs/new-series-m233/edition/code/KCOR.py#L6844) · [Bootstrap history cells](../../../../../work/kcor-review-inputs/new-series-m233/edition/code/bootstrap_reporting.py#L95)
+
+In an independent fixture, age 1950 dose 1 has 128 people at the July 26, 2021 opening, 12 deaths, 50 nondeath exits and 66 at the next opening. The companion dose has the same opening and death counts that week and no exits. Rows 39–40 of `dose_pairs` give `normalization_status=ok`, zero applied frailty in both arms, a weekly cumulative-hazard increment of **0.098440073** in both arms and anchored KCOR **1.000000**. This increment is `−log(1 − 12/128)`. With all 50 exits before the deaths, the week starts with the same recorded 128, the death risk set is 78 and the next opening is still 66. A grouped death increment based on those known timings is `−log(1 − 12/78)` = **0.167054085**. Keeping the applied frailties at zero and using the unchanged pre-exit reference gives an illustrative anchored contrast of **1.431359** at the same week. The alternative is a timing calculation with fixed frailty. The death-only control with the same input returns `invalid_risk_history` and a blank KCOR. [Independent workbook readback, `exit_timing`](../../../../../work/kcor-review-inputs/new-series-m233-sol/round-77/reproductions-adjudicator/blind.json)
+
+**Minimal fix.** Make the ordering an explicit input assumption and label exit-capable results as conditional on it. If the option is to support exits before or among deaths as a death-hazard analysis, require the relevant event ordering or death-time risk-set information. The positive-control replay already states that its residual rounding exits are placed after deaths. The demonstrated defect concerns the general exit-capable sensitivity option. [Positive-control convention](../../../../../work/kcor-review-inputs/new-series-m233/edition/analysis/positive_control/fixed_rate_replay.py#L53)
+
+## 77.2 The Results introduction omits baseline Gompertz growth as a source of curvature
+
+The Results introduction attributes cumulative curvature to depletion or external hazards. With zero frailty variance and no external hazard, the manuscript's own model gives (H_{\rm obs}(t)=k(e^{\gamma t}-1)/\gamma). Its second derivative is (k\gamma e^{\gamma t}>0) for (k,\gamma>0). With (k=0.008) and weekly slope (0.09/52), the curve at weeks 0, 52 and 104 is **0, 0.435294467, 0.911582478**, with second difference **0.040993545**. The Methods already specify baseline growth and explain how it combines with depletion. The error is in the Results description of the diagnostic. [Results §3](../../../../../work/kcor-review-inputs/new-series-m233/edition/documentation/preprint/paper.md#L702) · [Methods §2.4.3](../../../../../work/kcor-review-inputs/new-series-m233/edition/documentation/preprint/paper.md#L322) · [Calculation, `curvature`](../../../../../work/kcor-review-inputs/new-series-m233-sol/round-77/reproductions-adjudicator/blind.json)
+
+**Minimal fix.** List baseline growth, depletion and external hazards as possible sources of cumulative curvature. Keep the diagnostic comparison with the fitted Gompertz curve.
+
+## 77.3 One missing cause count disables ordinary all-cause intervals for an enrollment
+
+The outcome in §2.2 is all-cause mortality. In the ordinary disjoint bootstrap the presence of `Dead_COVID` causes each weekly death cell to be split into COVID and other deaths. A blank yields nonfinite counts, and the exception handler omits the enrollment sheet from bootstrapping. All-cause point fitting still uses the intact `Alive` and `Dead`. The sum of two multinomial cause cells is a single multinomial death cell with their combined probability. All-cause death weeks, any reconstructed exit weeks and terminal survival are sufficient to construct the all-cause draw distribution within each resampling stratum. [Outcome definition](../../../../../work/kcor-review-inputs/new-series-m233/edition/documentation/preprint/paper.md#L226) · [Cause split and validation](../../../../../work/kcor-review-inputs/new-series-m233/edition/code/bootstrap_reporting.py#L89) · [Endpoint dispatch](../../../../../work/kcor-review-inputs/new-series-m233/edition/code/bootstrap_reporting.py#L295) · [Point count aggregation](../../../../../work/kcor-review-inputs/new-series-m233/edition/code/KCOR.py#L6800)
+
+The independent 20-week fixture holds all risk and death counts fixed. Both the omitted-column and fully observed cause-column controls return **7/7** valid draws and finite bounds for birth groups 1950 and 1960. Blanking the last cause count only for group 1950 dose 1 (`2021_24`, source row 41) preserves endpoint KCOR **1.068184** and **1.057971** at `dose_pairs` rows 61 and 81. Both intervals become unavailable, including the group with complete input. The log reports `risk sets do not reconstruct nonnegative integer person histories`. The seven draws test availability. The frozen Czech sheet check in Round 70 found the cause label populated on all rows. [Independent readback, `cause_label`](../../../../../work/kcor-review-inputs/new-series-m233-sol/round-77/reproductions-adjudicator/blind.json) · [Same-edition 70.4 and Czech sheet check](../70/adjudication.md#704-a-missing-ancillary-cause-count-disables-all-cause-intervals)
+
+**Minimal fix.** Build the ordinary all-cause resampling and reconciliation cells from all-cause counts. Validate cause-specific counts on any path that uses them.
+
+## Replay and scope
+
+The allegation counts cover the three errors alleged by the two reviewers. Their other observations are corroborating checks. I classified 77.2 as minor because the error is confined to the Results wording and the Methods already give the correct baseline model. I used the frozen estimator directly for both workbook reproductions and checked 77.2 algebraically. The prior ledger and follow-ups were used for lineage. The two audit recurrences are recorded under their existing IDs in the separate audit. [Prior ledger](../eight-round-m230.md) · [m231](../follow-up-m231.md) · [m232](../follow-up-m232.md) · [m233](../follow-up-m233.md)
+
+Run from the workspace root. The script sets `PYTHONDONTWRITEBYTECODE=1`, `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1`, uses its own working folder, and retains only the decisive readback.
+
+```powershell
+& 'work/kcor-m205-revision/test-env/Scripts/python.exe' -B 'work/kcor-review-inputs/new-series-m233-sol/round-77/reproductions-adjudicator/replay.py' blind
+```
+
+[Replay script](../../../../../work/kcor-review-inputs/new-series-m233-sol/round-77/reproductions-adjudicator/replay.py) · [SHA-256 lock record](../../../../../work/kcor-review-inputs/new-series-m233-sol/round-77/reproductions-adjudicator/adjudication-locks.json)
