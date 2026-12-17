@@ -1,0 +1,30 @@
+{
+  "candidate": "m213",
+  "source_sha256": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+  "seed": 20261126,
+  "draws": 999,
+  "enrollment": "2021-W24",
+  "endpoint": "2024-W16",
+  "population": "known birth years",
+  "alpha": 1,
+  "optional_wave_active": false,
+  "skips": [
+    0,
+    2,
+    4
+  ],
+  "anchor_weeks": [
+    202127,
+    202129,
+    202131
+  ],
+  "origin_weeks": [
+    202124,
+    202126,
+    202128
+  ],
+  "code_sha256": {
+    "KCOR.py": "c9c2fb1d9ecfe86f9e09acdb1673e3c5ff6b0dbac8f27a9f5ab65bfc8f601a12",
+    "kcor_early_fit.py": "11cdd1d3119becf19dad54bc678e04d06ed164a88377899953d1a300ce2620af"
+  }
+}

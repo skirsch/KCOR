@@ -1,0 +1,27 @@
+{
+  "paper-pdf": {
+    "provenance_check_precedes_render": true
+  },
+  "paper-all": {
+    "provenance_check_precedes_render": true
+  },
+  "supplement-pdf": {
+    "provenance_check_precedes_render": true
+  },
+  "CMR": {
+    "default_interpreter": true,
+    "explicit_interpreter": true
+  },
+  "monte_carlo": {
+    "default_interpreter": true,
+    "explicit_interpreter": true
+  },
+  "sensitivity": {
+    "default_interpreter": true,
+    "explicit_interpreter": true
+  },
+  "convert": {
+    "default_interpreter": true,
+    "explicit_interpreter": true
+  }
+}

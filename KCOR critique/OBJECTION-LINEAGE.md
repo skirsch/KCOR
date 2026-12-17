@@ -432,3 +432,5 @@ The original numbering continues through [round 22](iterative%20review/evaluatio
 ## Maintenance rule
 
 After each evaluation, add the new x.y entries, record each direct predecessor where established, cross-link shared root causes without declaring recurrence, and record independent resolution separately from implementation. Update this register when a correction is applied; preserve all prior checkpoints and review artifacts.
+
+- 2026-12-13. [m235](<iterative review/candidates/m235/review-findings.md>) applies ten distinct fixes from rounds 76–79 and records the recurrences handled in m234.

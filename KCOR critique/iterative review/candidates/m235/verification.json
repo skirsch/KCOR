@@ -1,0 +1,146 @@
+{
+  "V1Date": "Invalid nonblank KRF V1Date on CSV row 2; expected a valid ISO calendar date",
+  "DeathDate": "Invalid nonblank KRF DeathDate on CSV row 2; expected a valid ISO calendar date",
+  "native_mortality_cutoff": {
+    "without_documentation": 1,
+    "documented_last_iso_week": "2022-02",
+    "mc_without_documentation": 1,
+    "mc_documented_last_iso_week": "2022-02"
+  },
+  "Date_FirstDose 2021-53": "Date_FirstDose, CSV row 2: Invalid ISO week '2021-53'; expected a real ISO year and week",
+  "DateOfDeath 2021-53": "DateOfDeath, CSV row 2: Invalid ISO week '2021-53'; expected a real ISO year and week",
+  "DateOfDeath 2021-99": "DateOfDeath, CSV row 2: Invalid ISO week '2021-99'; expected a real ISO year and week",
+  "ordinary enrollment": {
+    "rejected": 1,
+    "valid": "2020_53"
+  },
+  "mc enrollment": {
+    "rejected": 1,
+    "valid": "2020_53"
+  },
+  "exit_ordering": "Uses the opening risk set. Hazard interpretation assumes deaths precede exits within each week.",
+  "workbook_commands": {
+    "ordinary_ok": {
+      "exit": 0,
+      "completion": true,
+      "requested": "detail.xlsx",
+      "requested_file": true,
+      "books": {
+        "detail.xlsx": [
+          "dose_pairs",
+          "About",
+          "by_dose",
+          "dose_pair_deaths",
+          "theta0_diagnostics",
+          "gap_diagnostics",
+          "sampling_diagnostics"
+        ],
+        "KCOR_summary.xlsx": [
+          "2021_24",
+          "theta0_status_summary",
+          "gamma_frailty_fit"
+        ]
+      },
+      "cell_csv": false,
+      "messages": [],
+      "sentinel": null
+    },
+    "ordinary_blocked": {
+      "exit": 1,
+      "completion": false,
+      "requested": "detail.xlsx",
+      "requested_file": false,
+      "books": {},
+      "cell_csv": false,
+      "messages": [
+        "\u274c Error: Cannot access output file 'detail.xlsx'"
+      ],
+      "sentinel": "keep"
+    },
+    "ordinary_collision": {
+      "exit": 1,
+      "completion": false,
+      "requested": "KCOR_summary.xlsx",
+      "requested_file": false,
+      "books": {},
+      "cell_csv": false,
+      "messages": [],
+      "sentinel": null
+    },
+    "summary_blocked": {
+      "exit": 1,
+      "completion": false,
+      "requested": "detail.xlsx",
+      "requested_file": true,
+      "books": {
+        "detail.xlsx": [
+          "dose_pairs",
+          "About",
+          "by_dose",
+          "dose_pair_deaths",
+          "theta0_diagnostics",
+          "gap_diagnostics",
+          "sampling_diagnostics"
+        ]
+      },
+      "cell_csv": false,
+      "messages": [
+        "Please close the file and press Enter to retry (or 'q' to quit):    Exiting..."
+      ],
+      "sentinel": "keep"
+    },
+    "sensitivity_custom": {
+      "exit": 0,
+      "completion": true,
+      "requested": "custom.xlsx",
+      "requested_file": true,
+      "books": {
+        "custom.xlsx": [
+          "2021_24_1_vs_0",
+          "Cell details"
+        ]
+      },
+      "cell_csv": true,
+      "messages": [],
+      "sentinel": null
+    },
+    "sensitivity_blocked": {
+      "exit": 1,
+      "completion": false,
+      "requested": "custom.xlsx",
+      "requested_file": false,
+      "books": {},
+      "cell_csv": false,
+      "messages": [
+        "[SA] Error creating grid output: [Errno 13] Permission denied: 'custom.xlsx'"
+      ],
+      "sentinel": "keep"
+    },
+    "negative_custom": {
+      "exit": 0,
+      "completion": true,
+      "requested": "custom.xlsx",
+      "requested_file": true,
+      "books": {
+        "custom.xlsx": [
+          "negative_control"
+        ]
+      },
+      "cell_csv": false,
+      "messages": [],
+      "sentinel": null
+    },
+    "negative_blocked": {
+      "exit": 1,
+      "completion": false,
+      "requested": "custom.xlsx",
+      "requested_file": false,
+      "books": {},
+      "cell_csv": false,
+      "messages": [
+        "[NegativeControl] Error creating summary: [Errno 13] Permission denied: 'custom.xlsx'"
+      ],
+      "sentinel": "keep"
+    }
+  }
+}

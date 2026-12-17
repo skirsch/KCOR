@@ -1,5 +1,15 @@
 # KCOR revision — lead-author briefing
 
+## Follow-up after merged PR #6
+
+m235 keeps the early-survival calibration, four-week reporting reference and full-refit bootstrap adopted in m206. The latest ten fixes concern three data and calendar checks, two output safeguards, three build fixes, one diagnostic clarification and one manuscript correction. The clean manuscript has since been refreshed: it names the Kirsch Cumulative Outcomes Ratio, lists Jasmin Cardinal Pr?vost second without an affiliation, keeps the bootstrap implementation details in the Supplement, and prevents Box 1 from splitting across pages. See `KCOR-paper-final.pdf`.
+
+- **Data and calendar.** Reject invalid event and enrollment dates. Require documented mortality coverage for fresh native Czech conversion. These checks can change which results are available when source inputs are affected.
+- **Output and build.** Honor workbook paths, fail visibly on required writes, use the configured Python, dispatch Czech conversion correctly, and verify the sensitivity grid before building the paper.
+- **Interpretation.** State the within-week ordering assumed by the exit-capable option and acknowledge that baseline Gompertz growth also curves cumulative hazard.
+
+[Ten findings with before and after details](<iterative review/candidates/m235/review-findings.md>) · [Checkpoint and artifacts](<iterative review/candidates/m235/README.md>)
+
 ## Why we investigated
 
 Two original Table 8 negative-control intervals excluded 1. Replays showed that frailty was hard to estimate precisely in some cohorts. A synthetic contamination test also gave **1.050 [1.034, 1.066]** with zero added hazard and a known target of 1. Weak information about frailty and unstable numerical fits explained part of the problem. The review also found specific errors in weekly and wave equations, resampling, software and reporting.

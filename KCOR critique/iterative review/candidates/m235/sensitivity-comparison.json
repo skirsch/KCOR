@@ -1,0 +1,852 @@
+{
+  "cells": 1323,
+  "changes_above_1e-12": 84,
+  "maximum_absolute_KCOR_difference": 3.280168803243555e-09,
+  "availability_changes": 0,
+  "changed_points": [
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.2457064700650882,
+      "kcor_m235": 1.2457064700951286,
+      "absolute_change": 3.0040414600307486e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.2763751979759097,
+      "kcor_m235": 1.276375198006071,
+      "absolute_change": 3.01612068653867e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.2087410516599773,
+      "kcor_m235": 1.208741051687997,
+      "absolute_change": 2.80198086954897e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.1865731023862167,
+      "kcor_m235": 1.1865731024132224,
+      "absolute_change": 2.7005730984797083e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.1800010505398777,
+      "kcor_m235": 1.180001050566207,
+      "absolute_change": 2.6329383118195437e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.146587694080196,
+      "kcor_m235": 1.1465876941052893,
+      "absolute_change": 2.5093260802577788e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.120088010433567,
+      "kcor_m235": 1.1200880104576183,
+      "absolute_change": 2.4051205471664616e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.2104631529051564,
+      "kcor_m235": 1.2104631529343468,
+      "absolute_change": 2.9190427852654466e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.186592849669177,
+      "kcor_m235": 1.1865928496972171,
+      "absolute_change": 2.804001475453788e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.148780903059167,
+      "kcor_m235": 1.1487809030857967,
+      "absolute_change": 2.6629809468659005e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.1316941570490928,
+      "kcor_m235": 1.1316941570748498,
+      "absolute_change": 2.5756952126698707e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.1350260566152752,
+      "kcor_m235": 1.135026056640601,
+      "absolute_change": 2.5325741503934296e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.1048476248457897,
+      "kcor_m235": 1.1048476248699692,
+      "absolute_change": 2.4179547253311284e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": -12,
+      "kcor_m234": 1.0876943813199311,
+      "kcor_m235": 1.087694381343287,
+      "absolute_change": 2.3355983813644343e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.2457772318517206,
+      "kcor_m235": 1.2457772322413274,
+      "absolute_change": 3.8960679127342246e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.2764462447564742,
+      "kcor_m235": 1.2764462451476497,
+      "absolute_change": 3.911755364072178e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.208807054444342,
+      "kcor_m235": 1.2088070548077456,
+      "absolute_change": 3.6340352949082444e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.18663671592119,
+      "kcor_m235": 1.1866367162714382,
+      "absolute_change": 3.5024827482743603e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.1800630712903888,
+      "kcor_m235": 1.1800630716318672,
+      "absolute_change": 3.41478401111317e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.1466468040744875,
+      "kcor_m235": 1.1466468043999398,
+      "absolute_change": 3.2545233175085286e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.1201446645385629,
+      "kcor_m235": 1.120144664850493,
+      "absolute_change": 3.119300373555234e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.210531912711267,
+      "kcor_m235": 1.2105319130898509,
+      "absolute_change": 3.7858383095112913e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.1866588989013651,
+      "kcor_m235": 1.1866588992650249,
+      "absolute_change": 3.636597689649079e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.1488436317454498,
+      "kcor_m235": 1.1488436320908264,
+      "absolute_change": 3.4537661619538085e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.131754828461325,
+      "kcor_m235": 1.1317548287953745,
+      "absolute_change": 3.340494547643402e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.135085713484096,
+      "kcor_m235": 1.1350857138125594,
+      "absolute_change": 3.284634786382412e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.1049045830157882,
+      "kcor_m235": 1.104904583329393,
+      "absolute_change": 3.1360469776586797e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": -8,
+      "kcor_m234": 1.087749396953621,
+      "kcor_m235": 1.08774939725653,
+      "absolute_change": 3.0290903119123413e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.2459853728857786,
+      "kcor_m235": 1.2459853731995685,
+      "absolute_change": 3.1378988296637544e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.2766552234675304,
+      "kcor_m235": 1.276655223782583,
+      "absolute_change": 3.150526506345841e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.209001196095555,
+      "kcor_m235": 1.2090011963882383,
+      "absolute_change": 2.926834330452266e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.18682382931851,
+      "kcor_m235": 1.1868238296005975,
+      "absolute_change": 2.820874644982041e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.1802454991657274,
+      "kcor_m235": 1.1802454994407503,
+      "absolute_change": 2.750228933479093e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.1468206698006698,
+      "kcor_m235": 1.1468206700627843,
+      "absolute_change": 2.6211455228519753e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.1203113061135648,
+      "kcor_m235": 1.1203113063647878,
+      "absolute_change": 2.512230423690198e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.2107341650543262,
+      "kcor_m235": 1.2107341653592385,
+      "absolute_change": 3.0491231761686777e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.186853177703293,
+      "kcor_m235": 1.1868531779961835,
+      "absolute_change": 2.9289060066162165e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.1490281429119198,
+      "kcor_m235": 1.1490281431900844,
+      "absolute_change": 2.7816460246299357e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.131933287873583,
+      "kcor_m235": 1.1319332881426238,
+      "absolute_change": 2.6904078964662403e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.135261188236316,
+      "kcor_m235": 1.1352611885008566,
+      "absolute_change": 2.645406116386084e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.1050721193809578,
+      "kcor_m235": 1.1050721196335307,
+      "absolute_change": 2.525728515223591e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": -4,
+      "kcor_m234": 1.0879112191525335,
+      "kcor_m235": 1.0879112193964915,
+      "absolute_change": 2.439579649404777e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.2410082534930644,
+      "kcor_m235": 1.2410082534867093,
+      "absolute_change": 6.355138637559321e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.2716578223272743,
+      "kcor_m235": 1.2716578223208932,
+      "absolute_change": 6.38111785633555e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.2043583841450731,
+      "kcor_m235": 1.2043583841391443,
+      "absolute_change": 5.928812996103261e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.1823488996327636,
+      "kcor_m235": 1.182348899627049,
+      "absolute_change": 5.714539952350606e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.175882425169602,
+      "kcor_m235": 1.17588242516403,
+      "absolute_change": 5.571987315988736e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.1426621904711245,
+      "kcor_m235": 1.142662190465814,
+      "absolute_change": 5.310418771387049e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.1163254422655553,
+      "kcor_m235": 1.1163254422604647,
+      "absolute_change": 5.090594612511268e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.2058978574832693,
+      "kcor_m235": 1.205897857477094,
+      "absolute_change": 6.175282507570046e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.1822073020474824,
+      "kcor_m235": 1.18220730204155,
+      "absolute_change": 5.9323657097820615e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.1446156397559428,
+      "kcor_m235": 1.1446156397503082,
+      "absolute_change": 5.6346038945775945e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.127665323457079,
+      "kcor_m235": 1.1276653234516287,
+      "absolute_change": 5.4503068724898185e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.1310644100467735,
+      "kcor_m235": 1.1310644100414136,
+      "absolute_change": 5.359934718285331e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.1010650242115785,
+      "kcor_m235": 1.1010650242064617,
+      "absolute_change": 5.1167958758924215e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.0840406289205144,
+      "kcor_m235": 1.0840406289155708,
+      "absolute_change": 4.943601084050897e-12
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.237611261523013,
+      "kcor_m235": 1.2376112614108654,
+      "absolute_change": 1.1214762452027571e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.268246686431078,
+      "kcor_m235": 1.2682466863184592,
+      "absolute_change": 1.1261880317192663e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.2011890251825346,
+      "kcor_m235": 1.2011890250778945,
+      "absolute_change": 1.0464007438315548e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.179293909039015,
+      "kcor_m235": 1.1792939089381482,
+      "absolute_change": 1.0086687041166442e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.172903555648212,
+      "kcor_m235": 1.1729035555498548,
+      "absolute_change": 9.835710024219679e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.1398227865126478,
+      "kcor_m235": 1.1398227864188926,
+      "absolute_change": 9.375522580512552e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.1136036957895667,
+      "kcor_m235": 1.113603695699694,
+      "absolute_change": 8.987277588801135e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.2025969726365793,
+      "kcor_m235": 1.2025969725276042,
+      "absolute_change": 1.0897505120510687e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.1790361111076275,
+      "kcor_m235": 1.1790361110029304,
+      "absolute_change": 1.0469713984662121e-10
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.1416034982835377,
+      "kcor_m235": 1.1416034981840883,
+      "absolute_change": 9.944933765382302e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.1247516260221446,
+      "kcor_m235": 1.124751625925943,
+      "absolute_change": 9.620171326218951e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.1281990782536468,
+      "kcor_m235": 1.1281990781590383,
+      "absolute_change": 9.460854322185241e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.0983289851491524,
+      "kcor_m235": 1.09832898505881,
+      "absolute_change": 9.034240022742779e-11
+    },
+    {
+      "enrollment": "2021_20",
+      "dose_num": 2,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": 4,
+      "kcor_m234": 1.0813975970143306,
+      "kcor_m235": 1.0813975969270568,
+      "absolute_change": 8.727374378736386e-11
+    },
+    {
+      "enrollment": "2022_06",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": 12,
+      "kcor_m234": 0.7968942594294046,
+      "kcor_m235": 0.796894259560488,
+      "absolute_change": 1.3108336638367746e-10
+    },
+    {
+      "enrollment": "2022_06",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": 12,
+      "kcor_m234": 0.8777737748348355,
+      "kcor_m235": 0.8777737749756774,
+      "absolute_change": 1.408418937032252e-10
+    },
+    {
+      "enrollment": "2022_06",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": 12,
+      "kcor_m234": 0.9793202286339528,
+      "kcor_m235": 0.9793202287886812,
+      "absolute_change": 1.5472834125063173e-10
+    },
+    {
+      "enrollment": "2022_06",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": 12,
+      "kcor_m234": 0.986324378465103,
+      "kcor_m235": 0.9863243786167988,
+      "absolute_change": 1.5169576705886811e-10
+    },
+    {
+      "enrollment": "2022_06",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": 12,
+      "kcor_m234": 0.988687428683361,
+      "kcor_m235": 0.9886874288312496,
+      "absolute_change": 1.4788859026282353e-10
+    },
+    {
+      "enrollment": "2022_06",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": 12,
+      "kcor_m234": 1.0257853315019758,
+      "kcor_m235": 1.0257853316524737,
+      "absolute_change": 1.5049783641529757e-10
+    },
+    {
+      "enrollment": "2022_06",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": 12,
+      "kcor_m234": 1.0246080991900497,
+      "kcor_m235": 1.0246080993366573,
+      "absolute_change": 1.4660761493701102e-10
+    },
+    {
+      "enrollment": "2022_26",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 2,
+      "quiet_start_offset": 0,
+      "kcor_m234": 0.9972548461953992,
+      "kcor_m235": 0.9972548429152304,
+      "absolute_change": 3.280168803243555e-09
+    },
+    {
+      "enrollment": "2022_26",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 3,
+      "quiet_start_offset": 0,
+      "kcor_m234": 0.8797991213433306,
+      "kcor_m235": 0.8797991185383698,
+      "absolute_change": 2.8049608191693665e-09
+    },
+    {
+      "enrollment": "2022_26",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 4,
+      "quiet_start_offset": 0,
+      "kcor_m234": 0.9811103398694446,
+      "kcor_m235": 0.9811103367856752,
+      "absolute_change": 3.083769462008945e-09
+    },
+    {
+      "enrollment": "2022_26",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 5,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.0482840629289971,
+      "kcor_m235": 1.048284059689296,
+      "absolute_change": 3.239701173995968e-09
+    },
+    {
+      "enrollment": "2022_26",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 6,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.0746153552519642,
+      "kcor_m235": 1.0746153519916652,
+      "absolute_change": 3.2602989197272336e-09
+    },
+    {
+      "enrollment": "2022_26",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 7,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.0755655429824555,
+      "kcor_m235": 1.0755655397884,
+      "absolute_change": 3.1940554645615293e-09
+    },
+    {
+      "enrollment": "2022_26",
+      "dose_num": 1,
+      "dose_den": 0,
+      "reference_weeks": 8,
+      "quiet_start_offset": 0,
+      "kcor_m234": 1.0491176189135285,
+      "kcor_m235": 1.049117615869613,
+      "absolute_change": 3.043915564049371e-09
+    }
+  ],
+  "other_column_differences": {},
+  "straddling_one_m234": 15,
+  "straddling_one_m235": 15,
+  "conclusion": "84 sensitivity-grid KCOR values changed by more than 10⁻¹² (maximum difference 3.28017e-09); 0 cells changed availability."
+}

@@ -1,0 +1,45 @@
+{
+  "cells_verified": 1323,
+  "pair_windows": 189,
+  "pair_windows_flagged": 189,
+  "arm_screen_counts": [
+    {
+      "residual_screen_num": "clear",
+      "residual_screen_den": "flag",
+      "pair_windows": 21
+    },
+    {
+      "residual_screen_num": "flag",
+      "residual_screen_den": "clear",
+      "pair_windows": 4
+    },
+    {
+      "residual_screen_num": "flag",
+      "residual_screen_den": "flag",
+      "pair_windows": 164
+    }
+  ],
+  "figure_enrollment": "2021_24",
+  "sha256": {
+    "code/KCOR.py": "49b81f700351ec232f78e593460e5533ddee4ca2ea3b9ae72c2f7ef73f3baa3b",
+    "code/kcor_early_fit.py": "be40b80788a5e2160fc659d75b00d8753bf9f6fdf84122b62f5b0fe6a5db149a",
+    "code/kcor_survivor.py": "be158caf67a44f5693c140c669d83303e1d976d8daf8b3aa8e6a82bdf022c8f7",
+    "code/bootstrap_reporting.py": "76656a1435a4252e761a40db1212289c6013fa1cdb81ff7fe917f1a96fb4be5f",
+    "code/krf_observation.py": "11a71e7076a2ef8a26021f2ff27c11bc5d28b14a0a6a9104fdd94c24f5f4d04e",
+    "code/manufacturer_history.py": "86485256e5f1e3941ac094e06e4396b7ab51b68e8591918a9f216b3d59d74e58",
+    "code/fixed_cohort_history.py": "096488f78ae9f25b1f042b9a9518d3992b6ee75127a70f44a287d6de76ab7f8c",
+    "code/pooling.py": "a02a989a99d2517151a8df3c56795a29172ab325a16e4625cbcfb8eebb436c64",
+    "code/source_age_bands.py": "82cb9cd1275101ae8fff89697b9b9c1b33f14991e65aad99d3d84d691c24956b",
+    "code/iso_weeks.py": "89dadd339987b7205792c5ba67d1af5d72f5f6ea6e0310880874086d4db34c78",
+    "code/generate_sensitivity_figure.py": "36c149ca7c3537602c2acb3758a27982b19e6de845ff61f849a17b3815bfcfc5",
+    "data/Czech/Czech.yaml": "1cdf7b929ee46ffed0fc8e8abd5d90e50834d116cf38e35e1a0b37e21a8ed1b8",
+    "data/Czech/KCOR_CMR.xlsx": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+    "requirements.txt": "9f56ebb517532f65ae00d608d092502e843d270c6e299c8d738e1c157815f722",
+    "analysis/sensitivity/replay.py": "4db247cfa321bf977a87b7b58d681db179481154b6df9624da4a6d772a3b822a",
+    "analysis/sensitivity/current/KCOR_SA_cells.csv": "f38550d53454496732f65267159d18528e6d1bdae881db71548a43c8a4aa71c1",
+    "analysis/sensitivity/current/KCOR_SA.xlsx": "9d5b97dd306650ccfa181b567fa8fec9c805f92aba65ff7cbb5ca7670909b724",
+    "analysis/sensitivity/summary.json": "c00845721f9f12484b12c9242ddb8563aab4b2123343545cf3671235d066ec38",
+    "analysis/sensitivity/ranges.csv": "49902d8ed181337f548649563553eb3965ef76aa317214ff8b4edf993374f644",
+    "documentation/preprint/figures/fig_sensitivity_overview.png": "b0cb9d8553d035ac93842f475868d74ae6bd64510aa4d185519e7fed6e642659"
+  }
+}

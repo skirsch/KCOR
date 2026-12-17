@@ -1,0 +1,46 @@
+{
+  "2022_47": {
+    "rows": 388010,
+    "changed": 2897,
+    "opening_nonzero_before": 946,
+    "risk_recurrence_mismatches": 0
+  },
+  "2022_26": {
+    "rows": 388010,
+    "changed": 2636,
+    "opening_nonzero_before": 799,
+    "risk_recurrence_mismatches": 0
+  },
+  "2022_06": {
+    "rows": 388010,
+    "changed": 2520,
+    "opening_nonzero_before": 812,
+    "risk_recurrence_mismatches": 0
+  },
+  "2021_30": {
+    "rows": 388010,
+    "changed": 1874,
+    "opening_nonzero_before": 626,
+    "risk_recurrence_mismatches": 0
+  },
+  "2021_24": {
+    "rows": 388010,
+    "changed": 1866,
+    "opening_nonzero_before": 618,
+    "risk_recurrence_mismatches": 0
+  },
+  "2021_20": {
+    "rows": 388010,
+    "changed": 1860,
+    "opening_nonzero_before": 612,
+    "risk_recurrence_mismatches": 0
+  },
+  "2021_13": {
+    "rows": 388010,
+    "changed": 1840,
+    "opening_nonzero_before": 592,
+    "risk_recurrence_mismatches": 0
+  },
+  "original_sha256": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+  "corrected_sha256": "03e0807a67d39726b4c769cc80da15014a5ee7042329be83d459b908ce2f6b84"
+}

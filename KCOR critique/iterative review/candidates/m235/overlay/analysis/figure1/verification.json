@@ -1,0 +1,44 @@
+{
+  "enrollment": "2021-W24",
+  "birth_years": [
+    1955,
+    1964
+  ],
+  "age_in_2024": "60-69",
+  "dose_pair": [
+    2,
+    0
+  ],
+  "skip_weeks": 2,
+  "reference_week": "2021-W29",
+  "endpoint_week": "2024-W16",
+  "optional_wave_mode": "off",
+  "draws": 999,
+  "seed": 20261126,
+  "endpoint_kcor": 1.2493220970222554,
+  "endpoint_ci95": [
+    1.064842577940018,
+    1.4909759723876712
+  ],
+  "point_fit_by_dose": {
+    "0": {
+      "k": 0.00033608352767945145,
+      "theta": 12.960727153005688,
+      "status": "ok",
+      "residual_flag": false
+    },
+    "2": {
+      "k": 0.0001004850210744933,
+      "theta": 0.0,
+      "status": "ok",
+      "residual_flag": false
+    }
+  },
+  "draws_with_residual_flag": 944,
+  "signed_gap_status": {
+    "0": "no_deficit_detected",
+    "2": "no_deficit_detected"
+  },
+  "workbook_sha256": "2c456001f2bc05460e414bb3734580ce6bf39acc10f624828638db01c0d73317",
+  "verified_against": "S6 archived point, 999 endpoint draws and draw diagnostics"
+}

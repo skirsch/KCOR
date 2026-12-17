@@ -1,0 +1,19 @@
+{
+  "blank": {
+    "unavailable_rows": 7,
+    "first_invalid": "2021-08-02 00:00:00"
+  },
+  "gap": {
+    "unavailable_rows": 8,
+    "first_invalid": "2021-07-12 00:00:00"
+  },
+  "rejected_subtotal": {
+    "unavailable_rows": 8,
+    "first_invalid": "2021-07-26 00:00:00"
+  },
+  "complete": 0,
+  "no_brand_column": 0,
+  "weekly_dose": 1,
+  "weekly_death": 1,
+  "no_daily_death_column": 1
+}
