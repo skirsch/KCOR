@@ -119,6 +119,6 @@ The candidate keeps the baseline tied to the opening four weeks. Exact opening-s
 
 The lead-author decisions are adoption of early-survival calibration, incorporation of the precision limits, and the scope of the optional wave and entry corrections. [Joel’s ten objections and matched replay](<Joel critique/README.md>)
 
-**Read next:** [Detailed scientific comparisons and evidence](PR-SCIENTIFIC-EVIDENCE.md) · [Clean manuscript](<iterative review/KCOR-clean.pdf>) · [Linked m234-to-m235 redline](<iterative review/candidates/m235/KCOR-redline.pdf>) and [m201-to-m206 redline](<iterative review/candidates/m206/KCOR-redline.pdf>) · [Objection-by-objection evidence](README.md).
+**Read next:** [Detailed scientific comparisons and evidence](PR-SCIENTIFIC-EVIDENCE.md) · [Clean manuscript](<iterative review/KCOR-paper-final.pdf>) · [Linked m234-to-m235 redline](<iterative review/candidates/m235/KCOR-redline.pdf>) and [m201-to-m206 redline](<iterative review/candidates/m206/KCOR-redline.pdf>) · [Objection-by-objection evidence](README.md).
 
 The two PDFs present the current implemented edition; experimental changes that await approval are described in the evidence rather than silently included in the paper.
